@@ -16,6 +16,7 @@
     "db:migrar-seguidores": "node --env-file-if-exists=.env scripts/migrar-seguidores.mjs",
     "db:migrar-taxonomia": "tsx --env-file-if-exists=.env scripts/migrar-taxonomia.ts",
     "db:fuentes": "tsx --env-file-if-exists=.env scripts/fuentes.ts",
+    "ingesta": "tsx --env-file-if-exists=.env scripts/ingesta.ts",
     "test": "vitest run"
   },
   "dependencies": {
