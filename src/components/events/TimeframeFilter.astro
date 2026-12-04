@@ -5,12 +5,13 @@ import { buildFilterHref } from '../../lib/eventFilterHref';
 interface Props {
   selectedModality?: string;
   selectedCity?: string;
+  selectedCategory?: string;
   selectedCountry?: string;
   selectedTimeframe?: 'past' | 'all';
   selectedSearch?: string;
 }
 
-const { selectedModality, selectedCity, selectedCountry, selectedTimeframe, selectedSearch } = Astro.props;
+const { selectedModality, selectedCity, selectedCategory, selectedCountry, selectedTimeframe, selectedSearch } = Astro.props;
 
 // Sin valor es "Proximos": es lo que se espera al entrar, y es el mismo
 // criterio que ya usa modalidad (sin valor = Todos) de dejar el caso mas
@@ -33,6 +34,7 @@ const opciones: { label: string; value?: 'past' | 'all' }[] = [
         href={buildFilterHref({
           modality: selectedModality,
           city: selectedCity,
+          category: selectedCategory,
           country: selectedCountry,
           timeframe: opcion.value,
           search: selectedSearch,

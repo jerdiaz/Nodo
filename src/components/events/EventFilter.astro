@@ -5,12 +5,13 @@ import { buildFilterHref } from '../../lib/eventFilterHref';
 interface Props {
   selectedModality?: string;
   selectedCity?: string;
+  selectedCategory?: string;
   selectedCountry?: string;
   selectedTimeframe?: 'past' | 'all';
   selectedSearch?: string;
 }
 
-const { selectedModality, selectedCity, selectedCountry, selectedTimeframe, selectedSearch } = Astro.props;
+const { selectedModality, selectedCity, selectedCategory, selectedCountry, selectedTimeframe, selectedSearch } = Astro.props;
 
 const modalities: { label: string; value?: string }[] = [
   { label: 'Todos', value: undefined },
@@ -29,6 +30,7 @@ const modalities: { label: string; value?: string }[] = [
         href={buildFilterHref({
           modality: modality.value,
           city: nextCity,
+          category: selectedCategory,
           country: selectedCountry,
           timeframe: selectedTimeframe,
           search: selectedSearch,

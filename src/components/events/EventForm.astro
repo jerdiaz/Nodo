@@ -5,6 +5,7 @@ import Button from '../ui/Button.astro';
 import { EVENT_CURRENCIES, LATAM_COUNTRIES, type NodoEvent } from '../../types/event';
 import type { NodoCommunity } from '../../types/community';
 import DateTimePicker from './DateTimePicker.astro';
+import { CATEGORIAS } from '../../lib/catalogo/categorias';
 
 interface Props {
   event?: NodoEvent;
@@ -460,9 +461,15 @@ const inputClassFila = inputClass.replace('mt-1.5 ', '').replace('w-full ', '');
     </div>
 
     <div>
-      <label for="tag-input-field" class="block text-sm font-medium text-texto">
-        Categoría / Etiquetas
-      </label>
+      <label for="category" class="block text-sm font-medium text-texto">Categoría</label>
+      <select id="category" name="category" required class={inputClass}>
+        <option value="" selected={!event?.category}>Elige una categoría</option>
+        {CATEGORIAS.map((categoria) => <option value={categoria.id} selected={event?.category === categoria.id}>{categoria.nombre}</option>)}
+      </select>
+    </div>
+
+    <div>
+      <label for="tag-input-field" class="block text-sm font-medium text-texto">Etiquetas</label>
       <div
         id="tags-editor"
         class="mt-1.5 flex flex-wrap items-center gap-2 rounded-xl bg-superficie px-3 py-2 ring-1 ring-inset ring-linea focus-within:ring-2 focus-within:ring-acento"
@@ -476,6 +483,7 @@ const inputClassFila = inputClass.replace('mt-1.5 ', '').replace('w-full ', '');
         />
       </div>
       <input type="hidden" id="tags" name="tags" value={tagsValue} />
+      <p class="mt-1 text-xs text-suave">Etiquetas libres, por ejemplo #GEW2026.</p>
     </div>
 
     <p id="form-error" class="hidden text-sm text-acento-texto"></p>
@@ -1257,6 +1265,10 @@ const inputClassFila = inputClass.replace('mt-1.5 ', '').replace('w-full ', '');
     event.preventDefault();
     errorBox.classList.add('hidden');
 
+    // El formulario usa novalidate; esta seleccion se comprueba antes de subir imagenes.
+    const categorySelect = form.elements.namedItem('category') as HTMLSelectElement;
+    if (!categorySelect.reportValidity()) return;
+
     if (tagInputField.value.trim()) {
       addTagFromInput();
     }
@@ -1312,6 +1324,7 @@ const inputClassFila = inputClass.replace('mt-1.5 ', '').replace('w-full ', '');
         communityId: formData.get('communityId') || undefined,
         organizingEntityName: formData.get('organizingEntityName') || undefined,
         organizingEntityUrl: formData.get('organizingEntityUrl') || undefined,
+        category: formData.get('category'),
         tags: tagsRaw
           .split(',')
           .map((tag) => tag.trim())

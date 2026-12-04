@@ -1,6 +1,7 @@
 export interface FilterHrefOverrides {
   modality?: string;
   city?: string;
+  category?: string;
   country?: string;
   timeframe?: 'past' | 'all';
   search?: string;
@@ -15,6 +16,7 @@ export function buildFilterHref(overrides: FilterHrefOverrides): string {
   const params = new URLSearchParams();
   if (overrides.modality) params.set('modalidad', overrides.modality);
   if (overrides.city) params.set('ciudad', overrides.city);
+  if (overrides.category) params.set('categoria', overrides.category);
   if (overrides.country) params.set('pais', overrides.country);
   if (overrides.timeframe === 'past') params.set('tiempo', 'pasados');
   if (overrides.timeframe === 'all') params.set('tiempo', 'todos');

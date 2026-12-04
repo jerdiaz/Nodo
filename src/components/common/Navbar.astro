@@ -3,6 +3,7 @@ import { Bell, ChevronDown, LogOut, Menu, Plus, Search, Settings, ShieldCheck, U
 import { getDisplayUser } from '../../lib/auth';
 import { LATAM_COUNTRIES } from '../../types/event';
 import { getCiudad } from '../../lib/catalogo/ciudades';
+import { esCategoria } from '../../lib/catalogo/categorias';
 import ProviderIcon from '../ui/ProviderIcon.astro';
 
 const user = await getDisplayUser(Astro.cookies);
@@ -20,6 +21,8 @@ const searchQuery = Astro.url.searchParams.get('q') ?? '';
 const searchCity = Astro.url.searchParams.get('ciudad') ?? '';
 const searchCityName = getCiudad(searchCity)?.name ?? searchCity;
 const searchCountry = Astro.url.searchParams.get('pais') ?? '';
+const categoryParam = Astro.url.searchParams.get('categoria');
+const searchCategory = esCategoria(categoryParam) ? categoryParam : undefined;
 
 // La cabecera cambia de forma en movil segun se este en la portada o en el
 // listado de resultados, como hace Meetup: la portada se queda en logotipo,
@@ -33,7 +36,7 @@ const searchCountry = Astro.url.searchParams.get('pais') ?? '';
 // carril sin sacar de la portada.
 const enResultados =
   Astro.url.searchParams.get('ver') === 'todos' ||
-  Boolean(Astro.url.searchParams.get('modalidad') || searchQuery) ||
+  Boolean(Astro.url.searchParams.get('modalidad') || Astro.url.searchParams.get('categoria') || searchQuery) ||
   Astro.url.searchParams.get('tiempo') === 'pasados' ||
   Astro.url.searchParams.get('tiempo') === 'todos';
 ---
@@ -79,6 +82,7 @@ const enResultados =
         enResultados ? 'flex' : 'hidden lg:flex',
       ]}
     >
+      {searchCategory && <input type="hidden" name="categoria" value={searchCategory} />}
       <input
         type="text"
         name="q"

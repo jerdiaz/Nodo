@@ -4,7 +4,7 @@ import { getUserProfiles } from './users';
 import { normalizeCityName } from '../eventValidation';
 import { getCiudad, resolverCiudad } from '../catalogo/ciudades';
 import { claveTexto } from '../catalogo/normalizar';
-import { CATEGORIAS, esCategoria } from '../catalogo/categorias';
+import { CATEGORIAS, esCategoria, inferirCategoria } from '../catalogo/categorias';
 import { LATAM_COUNTRIES, type EventCountryCode, type NodoEvent, type ModerationStatus } from '../../types/event';
 
 export interface EventFilters {
@@ -58,7 +58,16 @@ export function mapDocToEvent(doc: FirebaseFirestore.DocumentSnapshot): NodoEven
     modality: data.modality,
     city: data.city,
     cityId: typeof data.cityId === 'string' ? data.cityId : undefined,
-    category: esCategoria(data.category) ? data.category : undefined,
+    // Los eventos anteriores al catalogo no tienen categoria guardada hasta que
+    // corra db:migrar-taxonomia: se deduce al leer, con la misma regla que la
+    // migracion, para que los filtros funcionen desde el primer despliegue.
+    category: esCategoria(data.category)
+      ? data.category
+      : inferirCategoria({
+          tags: Array.isArray(data.tags) ? data.tags : [],
+          title: typeof data.title === 'string' ? data.title : '',
+          description: typeof data.description === 'string' ? data.description : '',
+        }),
     originType: data.originType === 'external' ? 'external' : 'native',
     moderationStatus: data.moderationStatus === 'pending_review' || data.moderationStatus === 'rejected'
       ? data.moderationStatus : 'published',
@@ -338,6 +347,7 @@ export interface AdminEventRow {
   originType: NodoEvent['originType'];
   moderationStatus: NodoEvent['moderationStatus'];
   sourceName?: string;
+  externalUrl?: string;
   venue?: string;
   organizerUid: string;
   organizerName: string;
@@ -383,6 +393,7 @@ export async function getAdminEventRows(): Promise<AdminEventRow[]> {
       moderationStatus: data.moderationStatus === 'pending_review' || data.moderationStatus === 'rejected'
         ? data.moderationStatus : 'published',
       sourceName: typeof data.sourceName === 'string' ? data.sourceName : undefined,
+      externalUrl: typeof data.externalUrl === 'string' ? data.externalUrl : undefined,
       venue: data.venue,
       organizerUid: organizer.uid ?? '',
       organizerName: organizer.name ?? 'Desconocido',

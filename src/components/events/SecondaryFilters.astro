@@ -5,6 +5,8 @@ import { buildFilterHref } from '../../lib/eventFilterHref';
 interface Props {
   cities: { id: string; name: string }[];
   countries: { code: string; name: string }[];
+  categories: { id: string; name: string; count: number }[];
+  selectedCategory?: string;
   selectedModality?: string;
   selectedCity?: string;
   selectedCountry?: string;
@@ -12,17 +14,25 @@ interface Props {
   selectedSearch?: string;
 }
 
-const { cities, countries, selectedModality, selectedCity, selectedCountry, selectedTimeframe, selectedSearch } =
+const { cities, countries, categories, selectedCategory, selectedModality, selectedCity, selectedCountry, selectedTimeframe, selectedSearch } =
   Astro.props;
 
 const showCityFilter = !selectedModality || selectedModality === 'presencial';
 ---
 
 <div class="flex flex-col items-start gap-3 sm:items-end">
+  {categories.length > 0 && (
+    <div class="flex flex-wrap justify-end gap-2">
+      <a href={buildFilterHref({ modality: selectedModality, city: selectedCity, country: selectedCountry, timeframe: selectedTimeframe, search: selectedSearch, list: true })} class={cn('rounded-full px-3 py-1 text-xs font-medium transition active:scale-[0.97]', !selectedCategory ? 'bg-acento text-acento-contraste' : 'bg-superficie text-suave hover:text-texto')}>Todas las categorías</a>
+      {categories.map((category) => (
+        <a href={buildFilterHref({ modality: selectedModality, city: selectedCity, country: selectedCountry, category: category.id, timeframe: selectedTimeframe, search: selectedSearch, list: true })} class={cn('rounded-full px-3 py-1 text-xs font-medium transition active:scale-[0.97]', selectedCategory === category.id ? 'bg-acento text-acento-contraste' : 'bg-superficie text-suave hover:text-texto')}>{category.name}</a>
+      ))}
+    </div>
+  )}
   {showCityFilter && cities.length > 0 && (
     <div class="flex flex-wrap justify-end gap-2">
       <a
-        href={buildFilterHref({ modality: selectedModality, country: selectedCountry, timeframe: selectedTimeframe, search: selectedSearch, list: true })}
+        href={buildFilterHref({ modality: selectedModality, country: selectedCountry, category: selectedCategory, timeframe: selectedTimeframe, search: selectedSearch, list: true })}
         class={cn(
           'rounded-full px-3 py-1 text-xs font-medium transition active:scale-[0.97]',
           !selectedCity
@@ -38,6 +48,7 @@ const showCityFilter = !selectedModality || selectedModality === 'presencial';
             modality: selectedModality,
             city: city.id,
             country: selectedCountry,
+            category: selectedCategory,
             timeframe: selectedTimeframe,
             search: selectedSearch,
             list: true,
@@ -63,7 +74,7 @@ const showCityFilter = !selectedModality || selectedModality === 'presencial';
   {countries.length > 0 && (
     <div class="flex flex-wrap justify-end gap-2">
       <a
-        href={buildFilterHref({ modality: selectedModality, city: selectedCity, timeframe: selectedTimeframe, search: selectedSearch, list: true })}
+        href={buildFilterHref({ modality: selectedModality, city: selectedCity, category: selectedCategory, timeframe: selectedTimeframe, search: selectedSearch, list: true })}
         class={cn(
           'rounded-full px-3 py-1 text-xs font-medium transition active:scale-[0.97]',
           !selectedCountry
@@ -79,6 +90,7 @@ const showCityFilter = !selectedModality || selectedModality === 'presencial';
             modality: selectedModality,
             city: selectedCity,
             country: country.code,
+            category: selectedCategory,
             timeframe: selectedTimeframe,
             search: selectedSearch,
             list: true,
