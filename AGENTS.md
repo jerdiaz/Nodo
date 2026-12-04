@@ -11,9 +11,17 @@ npm run build            # Production build to dist/ (client + server)
 npm run preview           # Serve the built dist/ standalone; loads .env via --env-file-if-exists
                            # since the standalone Node build does not dotenv-load on its own
 npm run db:seed            # Seed 4 sample events into Firestore (scripts/seed.mjs)
+npm test                    # vitest: pure modules only (src/lib/catalogo, src/lib/ingesta)
+npm run ingesta -- --dry-run [--todas-iniciales | --fuente id | --url U --tipo json_ld|ical]
+npm run db:migrar-taxonomia # dry-run by default; --apply writes cityId/category/clean tags
+npm run db:fuentes          # dry-run by default; --apply upserts event_sources
 ```
 
-There is no test suite and no lint script — `astro check` (strict TS across `.astro` and `.ts` files) is the only correctness gate. Always run both `npm run check` and `npm run build` before committing.
+No lint script. Run `npm run check`, `npm test` and `npm run build` before committing. The `.ts` scripts run with `tsx` and init firebase-admin from `process.env` (scripts/lib/admin.ts); they never import `astro:*`.
+
+### External events (ingesta)
+
+`src/lib/ingesta/` is pure: it receives fetch, repository, clock and image rehosting as parameters so the endpoint (`POST /api/ingesta/sync`, Bearer `SYNC_SECRET`), the CLI and vitest share it. External events live in `events` with `originType: 'external'`, `organizer.uid = '__externo__'` (synthetic, so ownership checks never match a real user) and `moderationStatus`. Missing `originType`/`moderationStatus` mean native/published — never backfill-dependent. Same-source uniqueness is the doc id of `event_external_keys/{sourceId}__{sha1(externalId)}` created with `create()`; cross-source duplicates are recorded there with `duplicadoDe: true` and never touch the existing event. Upserts never change `moderationStatus`, `slug` or `bannerUrl`. Cities and categories come from closed catalogs in `src/lib/catalogo/` (city filter values in URLs are catalog ids).
 
 ## Architecture
 
