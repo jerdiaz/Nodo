@@ -68,10 +68,23 @@ export function extraerEventosJsonLd(html: string, urlBase: string): EventoCrudo
 
 export async function adaptadorJsonLd(fuente: EventSource, ctx: { http: ClienteHttp }): Promise<EventoCrudo[]> {
   const eventos = extraerEventosJsonLd(await ctx.http.obtenerTexto(fuente.url), fuente.url);
+  // La pagina de detalle se pide en dos casos: cuando la lista solo trae la
+  // fecha (Eventbrite) y cuando no trae descripcion (las paginas por ciudad de
+  // Luma la omiten). Sin descripcion la moderacion con IA no tiene con que
+  // decidir y el evento se queda en revision. Con cupo limitado, primero van
+  // los que no tienen hora: sin ella el evento ni siquiera puede publicarse.
+  const sinHora = (e: EventoCrudo) => /^\d{4}-\d{2}-\d{2}$/.test(e.start);
+  const sinDescripcion = (e: EventoCrudo) => !e.description?.trim();
+  const indices = eventos
+    .map((evento, indice) => ({ evento, indice }))
+    .filter(({ evento }) => evento.url && (sinHora(evento) || sinDescripcion(evento)))
+    .sort((a, b) => Number(sinHora(b.evento)) - Number(sinHora(a.evento)))
+    .map(({ indice }) => indice);
   let restantes = fuente.maxDetailFetches ?? 10;
-  for (let i = 0; i < eventos.length && restantes > 0; i++) {
+  for (const i of indices) {
+    if (restantes <= 0) break;
     const original = eventos[i];
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(original.start) || !original.url) continue;
+    if (!original.url) continue;
     restantes--;
     try {
       const detalles = extraerEventosJsonLd(await ctx.http.obtenerTexto(original.url), original.url);

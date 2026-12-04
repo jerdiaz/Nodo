@@ -102,6 +102,16 @@ describe('adaptadores', () => {
     const eventos = await adaptadorJsonLd({ ...fuente, url: 'https://eventbrite.co/lista' }, { http });
     expect(eventos[0].start).toBe('2027-02-20T19:00:00-05:00');
   });
+  it('consulta un detalle cuando la lista no trae descripcion', async () => {
+    const lista = `<script type="application/ld+json">${JSON.stringify({ '@type': 'Event', name: 'Charla de producto', startDate: '2027-02-20T19:00:00-05:00', url: 'https://ejemplo.test/charla' })}</script>`;
+    const detalle = `<script type="application/ld+json">${JSON.stringify({ '@type': 'Event', name: 'Charla de producto', startDate: '2027-02-20T19:00:00-05:00', url: 'https://ejemplo.test/charla', description: 'Taller para fundadores' })}</script>`;
+    const pedidas: string[] = [];
+    const http = { obtenerTexto: async (u: string) => { pedidas.push(u); return u.endsWith('/charla') ? detalle : lista; } };
+    const eventos = await adaptadorJsonLd(fuente, { http });
+    expect(eventos[0].description).toBe('Taller para fundadores');
+    expect(pedidas).toEqual([fuente.url, 'https://ejemplo.test/charla']);
+    expect(await adaptadorJsonLd({ ...fuente, maxDetailFetches: 0 }, { http })).toMatchObject([{ description: undefined }]);
+  });
 });
 describe('normalizar y deduplicar', () => {
   it('normaliza ciudad, categoria, modalidad y revision', () => {
@@ -136,6 +146,18 @@ describe('sincronizacion', () => {
     expect((await sincronizarFuente(fuente, { repo, http, ahora })).actualizados).toBe(1);
     texto = html('b', '2027-01-15T19:00:00-05:00');
     expect((await sincronizarFuente({ ...fuente, id: 'dos' }, { repo, http, ahora })).duplicados).toBe(1);
+  });
+  it('devuelve a la IA un pendiente suyo cuando llega contenido nuevo', async () => {
+    const repo = crearRepositorioMemoria(); let texto = html('ia', '2027-01-15T18:00:00-05:00');
+    const http = { obtenerTexto: async () => texto };
+    const revision = { ...fuente, trustLevel: 'review_required' as const };
+    await sincronizarFuente(revision, { repo, http, ahora });
+    const [pendiente] = await repo.pendientesSinModerar(5);
+    await repo.aplicarModeracionIa(pendiente.id, { decision: 'pending_review', motivo: 'Falta descripcion', confianza: 0.5 });
+    expect(await repo.pendientesSinModerar(5)).toHaveLength(0);
+    texto = html('ia', '2027-01-15T18:00:00-05:00', 'Encuentro de Tecnología para fundadores');
+    await sincronizarFuente(revision, { repo, http, ahora });
+    expect(await repo.pendientesSinModerar(5)).toHaveLength(1);
   });
   it('actualiza la entidad organizadora al sincronizar otra vez', async () => {
     const repo = crearRepositorioMemoria();

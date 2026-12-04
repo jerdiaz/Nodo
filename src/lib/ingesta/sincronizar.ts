@@ -26,6 +26,15 @@ export async function sincronizarFuente(fuente: EventSource, deps: DependenciasI
         if (existente.duplicadoDe) { resumen.duplicados++; continue; }
         const cambios: Partial<EventoNormalizado> = {};
         for (const campo of mutables) if (!igual(evento[campo], existente.evento?.[campo])) Object.assign(cambios, { [campo]: evento[campo] });
+        // Si la IA dejo el evento en revision y ahora la fuente trae contenido
+        // nuevo (por ejemplo la descripcion que antes faltaba), se borra su
+        // marca para que vuelva a evaluarlo. Una decision de admin, o una IA
+        // que ya publico o rechazo, no se toca.
+        const previo = existente.evento as (Partial<EventoNormalizado> & { moderatedBy?: string }) | undefined;
+        const contenidoNuevo = ['title', 'description', 'startDate'].some(campo => campo in cambios);
+        if (contenidoNuevo && previo?.moderatedBy === 'ia' && previo.moderationStatus === 'pending_review') {
+          Object.assign(cambios, { moderatedBy: undefined, moderationReason: undefined });
+        }
         if (Object.keys(cambios).length) { await deps.repo.actualizar(existente.eventId, cambios); resumen.actualizados++; }
         else resumen.sinCambios++;
         continue;
