@@ -33,7 +33,7 @@ function convertir(data: Objeto, base: string): EventoCrudo | null {
   return { externalId: url(data['@id'], base) ?? eventUrl ?? createHash('sha1').update(title + start).digest('hex'),
     title, start, end: cadena(data.endDate), description: cadena(data.description), url: eventUrl,
     venue: cadena(p.name) ?? (typeof place === 'string' ? place : undefined),
-    address: cadena(p.address) ?? ([cadena(address.streetAddress), cadena(address.addressLocality)].filter(Boolean).join(', ') || undefined),
+    address: cadena(p.address) ?? cadena(address.streetAddress),
     city: cadena(address.addressLocality), region: cadena(address.addressRegion),
     countryCode: cadena(objeto(address.addressCountry) ? address.addressCountry.name : address.addressCountry),
     latitude: numero(geo.latitude ?? p.latitude), longitude: numero(geo.longitude ?? p.longitude),

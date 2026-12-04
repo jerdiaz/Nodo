@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { resolverCiudad } from '../catalogo/ciudades';
+import { claveTexto } from '../catalogo/normalizar';
 import { inferirCategoria } from '../catalogo/categorias';
 import { limpiarEtiquetas } from '../catalogo/etiquetas';
 import { slugify } from '../slug';
@@ -24,6 +25,15 @@ function atribucion(fuente: EventSource, url: string): string {
   if (hosts.some(h => h.includes('eventbrite'))) return 'Eventbrite';
   if (hosts.some(h => h === 'calendar.google.com')) return 'Google Calendar';
   return fuente.name;
+}
+
+// Luma y los LOCATION de iCal repiten en la direccion el nombre del sitio y la
+// ciudad ("Parques del Rio, Medellin"), que la ficha ya pinta aparte: sin esto
+// salia "Parques del Rio, Parques del Rio, Medellin, Medellin".
+function direccionSinRepetir(direccion: string | undefined, yaMostrados: (string | undefined)[]): string | undefined {
+  const claves = new Set(yaMostrados.filter((v): v is string => Boolean(v)).flatMap(v => v.split(',')).map(v => claveTexto(v)).filter(Boolean));
+  const partes = texto(direccion).split(',').map(parte => parte.trim()).filter(parte => parte && !claves.has(claveTexto(parte)));
+  return partes.join(', ') || undefined;
 }
 
 export function normalizarEvento(crudo: EventoCrudo, fuente: EventSource, opciones: { ahora: Date }): { ok: true; evento: EventoNormalizado } | { ok: false; motivo: MotivoDescarte } {
@@ -65,7 +75,7 @@ export function normalizarEvento(crudo: EventoCrudo, fuente: EventSource, opcion
   const precio = typeof crudo.price === 'number' && Number.isFinite(crudo.price) && crudo.price >= 0 ? crudo.price : undefined;
   const currency = precio !== undefined ? EVENT_CURRENCIES.find(c => c === crudo.currency?.toUpperCase()) as EventCurrency | undefined : undefined;
   return { ok: true, evento: { clave, avisos, slug: `${slugify(title) || 'evento'}-${hash(clave).slice(0, 6)}`, title, description,
-    modality, city, cityId: ciudad?.id, country, venue: texto(crudo.venue) || undefined, address: texto(crudo.address) || undefined,
+    modality, city, cityId: ciudad?.id, country, venue: texto(crudo.venue) || undefined, address: direccionSinRepetir(crudo.address, [crudo.venue, city, crudo.region]),
     latitude: crudo.latitude, longitude: crudo.longitude, startDate, endDate, timezone, tags,
     category: inferirCategoria({ title, description, tags }), bannerUrl: http(crudo.imageUrl), price: precio, currency,
     originType: 'external', moderationStatus: fuente.trustLevel === 'trusted' && avisos.length === 0 ? 'published' : 'pending_review',

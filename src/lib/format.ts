@@ -85,7 +85,17 @@ export function formatMonthYear(date: Date, timezone?: string): string {
 //
 // Los pesos van sin decimales porque nadie cobra centavos de peso; el resto
 // de monedas si los llevan, que es donde 12.50 significa algo.
-export function formatEventPrice(event: Pick<NodoEvent, 'price' | 'currency'>): string {
+export function formatEventPrice(
+  event: Pick<NodoEvent, 'price' | 'currency'> & { originType?: NodoEvent['originType'] },
+): string {
+  // En un evento nativo, sin precio es gratis por convencion. En uno externo
+  // significa que la fuente no lo dijo (las listas de Eventbrite no traen
+  // offers): afirmar "Gratis" seria inventar. La ingesta guarda price: 0
+  // cuando la fuente si declara que es gratis.
+  if (event.originType === 'external' && event.price === undefined) {
+    return 'Precio en el sitio oficial';
+  }
+
   if (!event.price) {
     return 'Gratis';
   }

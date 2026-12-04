@@ -888,7 +888,7 @@ function textoAsistentes(total: number): string {
         <p class="truncate text-base font-bold tracking-tight text-texto sm:text-lg">{event.title}</p>
       </div>
 
-      {event.price && (
+      {Boolean(event.price) && (
         <span class="hidden shrink-0 rounded-full border border-linea bg-superficie px-4 py-1.5 text-sm font-semibold text-texto sm:inline">
           {precioLabel}
         </span>
