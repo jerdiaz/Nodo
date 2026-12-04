@@ -6,7 +6,7 @@ import type { RepositorioIngesta } from './repositorio';
 import type { ClienteHttp, EventoNormalizado, ResumenFuente } from './tipos';
 
 export interface DependenciasIngesta { repo: RepositorioIngesta; http: ClienteHttp; ahora: Date; rehospedar?: (url: string, id: string) => Promise<string | null>; log?: (mensaje: string) => void }
-const mutables: (keyof EventoNormalizado)[] = ['title', 'description', 'startDate', 'endDate', 'timezone', 'modality', 'venue', 'address', 'city', 'cityId', 'country', 'latitude', 'longitude', 'externalUrl', 'cancelled', 'tags', 'category', 'organizingEntity', 'sourceAttribution'];
+const mutables: (keyof EventoNormalizado)[] = ['avisos', 'title', 'description', 'startDate', 'endDate', 'timezone', 'modality', 'venue', 'address', 'city', 'cityId', 'country', 'latitude', 'longitude', 'externalUrl', 'cancelled', 'tags', 'category', 'organizingEntity', 'sourceAttribution'];
 function igual(a: unknown, b: unknown): boolean { return a instanceof Date && b instanceof Date ? a.getTime() === b.getTime() : JSON.stringify(a) === JSON.stringify(b); }
 export async function sincronizarFuente(fuente: EventSource, deps: DependenciasIngesta): Promise<ResumenFuente> {
   const resumen: ResumenFuente = { fuenteId: fuente.id, encontrados: 0, descartados: {}, creados: 0, actualizados: 0, duplicados: 0, sinCambios: 0, pendientesRevision: 0, errores: [], muestra: [] };

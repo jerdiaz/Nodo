@@ -43,6 +43,11 @@ export default defineConfig({
       INSTAGRAM_USER_ID: envField.string({ context: 'server', access: 'secret', optional: true }),
       SYNC_SECRET: envField.string({ context: 'server', access: 'secret', optional: true }),
 
+      // La ingesta sigue funcionando sin clave; el modelo solo revisa eventos
+      // pendientes cuando se configura el servicio de IA.
+      META_AI_API_KEY: envField.string({ context: 'server', access: 'secret', optional: true }),
+      META_AI_MODEL: envField.string({ context: 'server', access: 'secret', optional: true }),
+
       // Correo transaccional (Resend). Sin RESEND_API_KEY y EMAIL_FROM, la cola
       // sigue encolando pero no envia: es lo que permite desplegar esto antes
       // de que el dominio de envio este verificado, sin que nada se rompa ni se

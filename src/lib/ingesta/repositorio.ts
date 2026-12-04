@@ -3,6 +3,9 @@ import { createHash } from 'node:crypto';
 import { ORGANIZADOR_EXTERNO_UID } from '../../types/event';
 import type { EventoNormalizado } from './tipos';
 import type { CandidatoDedupe } from './deduplicar';
+import type { DecisionIa, EventoParaModerar } from './moderarIa';
+
+export interface PendienteIa { id: string; evento: EventoParaModerar }
 
 export interface RegistroClave { eventId: string; moderationStatus?: string; duplicadoDe?: boolean; evento?: Partial<EventoNormalizado> }
 export interface RepositorioIngesta {
@@ -11,14 +14,22 @@ export interface RepositorioIngesta {
   crear(evento: EventoNormalizado): Promise<{ eventId: string }>;
   actualizar(eventId: string, cambios: Partial<EventoNormalizado>): Promise<void>;
   registrarDuplicado(clave: string, eventId: string, sourceId?: string, externalId?: string): Promise<void>;
+  pendientesSinModerar(limite: number): Promise<PendienteIa[]>;
+  aplicarModeracionIa(eventId: string, decision: DecisionIa): Promise<boolean>;
 }
 const camposFecha = new Set(['startDate', 'endDate']);
 function limpio(evento: Partial<EventoNormalizado>): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(evento).filter(([k, v]) => v !== undefined && k !== 'clave' && k !== 'avisos')
-    .map(([k, v]) => [k, camposFecha.has(k) && v instanceof Date ? Timestamp.fromDate(v) : v]));
+  return Object.fromEntries(Object.entries(evento).filter(([k, v]) => v !== undefined && k !== 'clave')
+    .map(([k, v]) => [k === 'avisos' ? 'ingestaAvisos' : k, camposFecha.has(k) && v instanceof Date ? Timestamp.fromDate(v) : v]));
 }
 function desdeDoc(data: Record<string, unknown>): Partial<EventoNormalizado> {
-  return Object.fromEntries(Object.entries(data).map(([k, v]) => [k, camposFecha.has(k) && v instanceof Timestamp ? v.toDate() : v])) as Partial<EventoNormalizado>;
+  return Object.fromEntries(Object.entries(data).map(([k, v]) => [k === 'ingestaAvisos' ? 'avisos' : k, camposFecha.has(k) && v instanceof Timestamp ? v.toDate() : v])) as Partial<EventoNormalizado>;
+}
+function paraModerar(data: Record<string, any>): EventoParaModerar {
+  return { title: data.title, description: data.description ?? '', startDate: data.startDate instanceof Timestamp ? data.startDate.toDate() : data.startDate,
+    timezone: data.timezone ?? 'America/Bogota', city: data.city, country: data.country, modality: data.modality, venue: data.venue,
+    sourceAttribution: data.sourceAttribution, organizingEntity: data.organizingEntity, tags: data.tags ?? [], category: data.category,
+    externalUrl: data.externalUrl, avisos: data.ingestaAvisos ?? data.avisos ?? [] };
 }
 export function crearRepositorioFirestore(db: Firestore, ahora: () => Date = () => new Date()): RepositorioIngesta {
   const eventos = db.collection('events'), claves = db.collection('event_external_keys');
@@ -50,26 +61,51 @@ export function crearRepositorioFirestore(db: Firestore, ahora: () => Date = () 
     async actualizar(eventId, cambios) {
       const marca = Timestamp.fromDate(ahora());
       // Un organizador ausente en la fuente debe borrar el dato anterior.
-      const borrados = Object.fromEntries(Object.entries(cambios).filter(([, valor]) => valor === undefined).map(([campo]) => [campo, FieldValue.delete()]));
+      const borrados = Object.fromEntries(Object.entries(cambios).filter(([, valor]) => valor === undefined).map(([campo]) => [campo === 'avisos' ? 'ingestaAvisos' : campo, FieldValue.delete()]));
       await eventos.doc(eventId).update({ ...limpio(cambios), ...borrados, updatedAt: marca, lastSeenAt: marca });
     },
     async registrarDuplicado(clave, eventId, sourceId, externalId) {
       await claves.doc(clave).create({ eventId, sourceId: sourceId ?? '', externalId: externalId ?? '', duplicadoDe: true, createdAt: Timestamp.fromDate(ahora()) });
     },
+    async pendientesSinModerar(limite) {
+      const snap = await eventos.where('moderationStatus', '==', 'pending_review').get();
+      return snap.docs.filter(doc => { const d = doc.data(); return d.originType === 'external' && !d.moderatedBy; })
+        .sort((a, b) => (a.data().startDate as Timestamp).toMillis() - (b.data().startDate as Timestamp).toMillis())
+        .slice(0, limite).map(doc => ({ id: doc.id, evento: paraModerar(doc.data()) }));
+    },
+    async aplicarModeracionIa(eventId, decision) {
+      const ref = eventos.doc(eventId);
+      return db.runTransaction(async tx => {
+        const snap = await tx.get(ref);
+        const data = snap.data();
+        // La lectura dentro de la transaccion impide pisar una decision humana concurrente.
+        if (!data || data.originType !== 'external' || data.moderationStatus !== 'pending_review' || data.moderatedBy) return false;
+        tx.update(ref, { moderationStatus: decision.decision, moderatedBy: 'ia', moderationReason: decision.motivo, moderatedAt: Timestamp.fromDate(ahora()) });
+        return true;
+      });
+    },
   };
 }
 
-export function crearRepositorioMemoria(semilla: { eventos?: EventoNormalizado[]; candidatos?: CandidatoDedupe[] } = {}): RepositorioIngesta {
+export function crearRepositorioMemoria(semilla: { eventos?: (EventoNormalizado & { moderatedBy?: 'ia' | 'admin' })[]; candidatos?: CandidatoDedupe[] } = {}): RepositorioIngesta {
   const registros = new Map<string, RegistroClave>();
-  const eventos = new Map<string, EventoNormalizado>();
+  const eventos = new Map<string, EventoNormalizado & { moderatedBy?: 'ia' | 'admin'; moderationReason?: string; moderatedAt?: Date }>();
   const candidatos = [...(semilla.candidatos ?? [])];
   for (const evento of semilla.eventos ?? []) { eventos.set(evento.slug, { ...evento }); registros.set(evento.clave, { eventId: evento.slug, moderationStatus: evento.moderationStatus }); }
   return {
-    async buscarPorClave(clave) { const r = registros.get(clave); return r ? { ...r, evento: eventos.get(r.eventId) } : null; },
+    async buscarPorClave(clave) { const r = registros.get(clave); return r ? { ...r, moderationStatus: eventos.get(r.eventId)?.moderationStatus ?? r.moderationStatus, evento: eventos.get(r.eventId) } : null; },
     async candidatosEntre(desde, hasta) { return [...candidatos, ...[...eventos.values()].map(e => ({ id: e.slug, title: e.title, startDate: e.startDate, cityId: e.cityId, city: e.city, modality: e.modality, originType: e.originType, clave: e.clave }))].filter(c => c.startDate >= desde && c.startDate <= hasta); },
     async crear(evento) { let id = evento.slug, n = 2; while (eventos.has(id)) id = `${evento.slug}-${n++}`; eventos.set(id, { ...evento, slug: id }); registros.set(evento.clave, { eventId: id, moderationStatus: evento.moderationStatus }); return { eventId: id }; },
     async actualizar(eventId, cambios) { const previo = eventos.get(eventId); if (previo) eventos.set(eventId, { ...previo, ...cambios }); },
     async registrarDuplicado(clave, eventId) { registros.set(clave, { eventId, duplicadoDe: true }); },
+    async pendientesSinModerar(limite) { return [...eventos.values()].filter(e => e.originType === 'external' && e.moderationStatus === 'pending_review' && !e.moderatedBy)
+      .sort((a, b) => a.startDate.getTime() - b.startDate.getTime()).slice(0, limite).map(e => ({ id: e.slug, evento: paraModerar(e) })); },
+    async aplicarModeracionIa(eventId, decision) {
+      const e = eventos.get(eventId);
+      if (!e || e.originType !== 'external' || e.moderationStatus !== 'pending_review' || e.moderatedBy) return false;
+      eventos.set(eventId, { ...e, moderationStatus: decision.decision, moderatedBy: 'ia', moderationReason: decision.motivo, moderatedAt: new Date() });
+      return true;
+    },
   };
 }
 
@@ -77,6 +113,7 @@ export function soloLectura(base: RepositorioIngesta): RepositorioIngesta {
   const virtual = crearRepositorioMemoria();
   const cambiosVirtuales = new Map<string, Partial<EventoNormalizado>>();
   const idsVirtuales = new Set<string>();
+  const moderados = new Set<string>();
   return {
     async buscarPorClave(clave) {
       const creado = await virtual.buscarPorClave(clave);
@@ -94,5 +131,16 @@ export function soloLectura(base: RepositorioIngesta): RepositorioIngesta {
       else cambiosVirtuales.set(id, { ...cambiosVirtuales.get(id), ...cambios });
     },
     registrarDuplicado: (clave, id) => virtual.registrarDuplicado(clave, id),
+    async pendientesSinModerar(limite) {
+      const reales = await base.pendientesSinModerar(limite + moderados.size);
+      const simulados = await virtual.pendientesSinModerar(limite);
+      return [...reales.filter(e => !moderados.has(e.id)), ...simulados].sort((a, b) => a.evento.startDate.getTime() - b.evento.startDate.getTime()).slice(0, limite);
+    },
+    async aplicarModeracionIa(id, decision) {
+      if (idsVirtuales.has(id)) return virtual.aplicarModeracionIa(id, decision);
+      if (moderados.has(id)) return false;
+      moderados.add(id);
+      return true;
+    },
   };
 }

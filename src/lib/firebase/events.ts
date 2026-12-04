@@ -1,4 +1,4 @@
-import { Timestamp } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getAdminDb } from './server';
 import { getUserProfiles } from './users';
 import { normalizeCityName } from '../eventValidation';
@@ -71,6 +71,10 @@ export function mapDocToEvent(doc: FirebaseFirestore.DocumentSnapshot): NodoEven
     originType: data.originType === 'external' ? 'external' : 'native',
     moderationStatus: data.moderationStatus === 'pending_review' || data.moderationStatus === 'rejected'
       ? data.moderationStatus : 'published',
+    moderatedBy: data.moderatedBy === 'ia' || data.moderatedBy === 'admin' ? data.moderatedBy : undefined,
+    moderationReason: typeof data.moderationReason === 'string' ? data.moderationReason : undefined,
+    moderatedAt: data.moderatedAt instanceof Timestamp ? data.moderatedAt.toDate() : undefined,
+    ingestaAvisos: Array.isArray(data.ingestaAvisos) ? data.ingestaAvisos : undefined,
     sourceId: typeof data.sourceId === 'string' ? data.sourceId : undefined,
     sourceName: typeof data.sourceName === 'string' ? data.sourceName : undefined,
     externalId: typeof data.externalId === 'string' ? data.externalId : undefined,
@@ -304,7 +308,7 @@ export async function getEventSlugs(): Promise<string[]> {
 }
 
 export async function setModerationStatus(id: string, status: ModerationStatus): Promise<void> {
-  await getAdminDb().collection('events').doc(id).update({ moderationStatus: status });
+  await getAdminDb().collection('events').doc(id).update({ moderationStatus: status, moderatedBy: 'admin', moderatedAt: Timestamp.now(), moderationReason: FieldValue.delete() });
 }
 
 // El id del documento y el slug siempre son el mismo (asi se crea: .doc(slug)),
@@ -346,6 +350,9 @@ export interface AdminEventRow {
   city?: string;
   originType: NodoEvent['originType'];
   moderationStatus: NodoEvent['moderationStatus'];
+  moderatedBy?: NodoEvent['moderatedBy'];
+  moderationReason?: string;
+  moderatedAt?: Date;
   sourceName?: string;
   externalUrl?: string;
   venue?: string;
@@ -392,6 +399,9 @@ export async function getAdminEventRows(): Promise<AdminEventRow[]> {
       originType: data.originType === 'external' ? 'external' : 'native',
       moderationStatus: data.moderationStatus === 'pending_review' || data.moderationStatus === 'rejected'
         ? data.moderationStatus : 'published',
+      moderatedBy: data.moderatedBy === 'ia' || data.moderatedBy === 'admin' ? data.moderatedBy : undefined,
+      moderationReason: typeof data.moderationReason === 'string' ? data.moderationReason : undefined,
+      moderatedAt: data.moderatedAt instanceof Timestamp ? data.moderatedAt.toDate() : undefined,
       sourceName: typeof data.sourceName === 'string' ? data.sourceName : undefined,
       externalUrl: typeof data.externalUrl === 'string' ? data.externalUrl : undefined,
       venue: data.venue,

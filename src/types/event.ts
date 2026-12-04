@@ -86,6 +86,10 @@ export interface NodoEvent {
   category?: CategoriaId;
   originType: EventOriginType;
   moderationStatus: ModerationStatus;
+  moderatedBy?: 'ia' | 'admin';
+  moderationReason?: string;
+  moderatedAt?: Date;
+  ingestaAvisos?: string[];
   sourceId?: string;
   sourceName?: string;
   externalId?: string;

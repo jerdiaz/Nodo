@@ -9,6 +9,8 @@ import { rehostImage } from '../../../lib/images';
 import { crearClienteHttp } from '../../../lib/ingesta/http';
 import { crearRepositorioFirestore, soloLectura } from '../../../lib/ingesta/repositorio';
 import { sincronizarFuente } from '../../../lib/ingesta/sincronizar';
+import { crearModeradorIa } from '../../../lib/ingesta/moderarIa';
+import { moderarPendientes } from '../../../lib/ingesta/moderarPendientes';
 
 export const POST: APIRoute = async ({ request }) => {
   const esperado = getSecret('SYNC_SECRET');
@@ -41,7 +43,10 @@ export const POST: APIRoute = async ({ request }) => {
       res.push(resumen);
       if (!dryRun && resumen.errores.length === 0) await markSourceSynced(fuente.id, ahora);
     }
-    return jsonResponse({ res }, 200);
+    const apiKey = getSecret('META_AI_API_KEY');
+    const ia = apiKey && url.searchParams.get('sinIa') !== '1'
+      ? await moderarPendientes({ repo, moderador: crearModeradorIa({ apiKey, modelo: getSecret('META_AI_MODEL') || undefined }) }) : undefined;
+    return jsonResponse({ res, ...(ia ? { ia } : {}) }, 200);
   } catch (error) { console.error('Error de ingesta:', error); return jsonResponse({ error: 'No se pudo completar la ingesta.' }, 500); }
   finally {
     // Una corrida vencida no puede borrar el candado que otra adquirio despues.

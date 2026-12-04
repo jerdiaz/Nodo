@@ -21,6 +21,8 @@ No lint script. Run `npm run check`, `npm test` and `npm run build` before commi
 
 ### External events (ingesta)
 
+La moderacion con IA usa `muse-spark-1.3-contributor` para eventos externos pendientes. Las reglas de confianza y avisos se aplican en codigo; una decision del admin siempre prevalece. El CLI admite `--sin-ia` para omitirla y `--solo-ia` para moderar sin sincronizar fuentes.
+
 `src/lib/ingesta/` is pure: it receives fetch, repository, clock and image rehosting as parameters so the endpoint (`POST /api/ingesta/sync`, Bearer `SYNC_SECRET`), the CLI and vitest share it. External events live in `events` with `originType: 'external'`, `organizer.uid = '__externo__'` (synthetic, so ownership checks never match a real user) and `moderationStatus`. Missing `originType`/`moderationStatus` mean native/published — never backfill-dependent. Same-source uniqueness is the doc id of `event_external_keys/{sourceId}__{sha1(externalId)}` created with `create()`; cross-source duplicates are recorded there with `duplicadoDe: true` and never touch the existing event. Upserts never change `moderationStatus`, `slug` or `bannerUrl`. Cities and categories come from closed catalogs in `src/lib/catalogo/` (city filter values in URLs are catalog ids).
 
 ## Architecture
