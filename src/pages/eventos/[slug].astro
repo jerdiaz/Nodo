@@ -22,7 +22,7 @@ import {
   joinLocationParts,
 } from '../../lib/format';
 import { genColorForEvent } from '../../lib/genColor';
-import { CalendarDays, CalendarPlus, Check, ChevronRight, MapPin, Share2, SquareArrowOutUpRight, Ticket, Users, Video } from '@lucide/astro';
+import { CalendarDays, CalendarPlus, Check, ChevronRight, ExternalLink, MapPin, Share2, SquareArrowOutUpRight, Ticket, Users, Video } from '@lucide/astro';
 import VerifiedBadge from '../../components/ui/VerifiedBadge.astro';
 import { getUserProfiles } from '../../lib/firebase/users';
 import type { UserProfile, VerificationType } from '../../types/profile';
@@ -42,8 +42,9 @@ const isOwner = user?.uid === event.organizer.uid;
 // organiza. Solo eso: editar y eliminar siguen siendo de quien lo organiza (el
 // admin borra desde su panel). Se pregunta solo con sesion y sin ser el dueño,
 // para no pagar la lectura extra en cada visita anonima.
-const esAdmin = user && !isOwner ? await isAdmin(user.uid).catch(() => false) : false;
-const puedeVerAsistentes = isOwner || esAdmin;
+const esAdmin = Boolean(puedeVerOculto);
+const esExterno = event.originType === 'external';
+const puedeVerAsistentes = !esExterno && (isOwner || esAdmin);
 const eventEnded = event.endDate.getTime() < Date.now();
 
 // El mismo color que ya lleva la tarjeta en la cartelera, derivado de la
@@ -62,6 +63,7 @@ let pagoConfirmado = false;
 let uidsAsistentes: string[] = [];
 
 try {
+  if (!esExterno) {
   const [info, uids] = await Promise.all([
     getRsvpInfo(event.id, user?.uid),
     getRsvpEntries(event.id, MAX_ASISTENTES),
@@ -71,6 +73,7 @@ try {
   isAttending = info.attending;
   pagoConfirmado = info.pagoConfirmado;
   uidsAsistentes = uids.map((entrada) => entrada.uid);
+  }
 } catch (error) {
   console.warn('No se pudo obtener la asistencia del evento:', error);
 }
@@ -85,7 +88,7 @@ let perfiles = new Map<string, UserProfile>();
 
 try {
   perfiles = await getUserProfiles([
-    event.organizer.uid,
+    ...(!esExterno ? [event.organizer.uid] : []),
     ...uidsAsistentes,
     ...(user ? [user.uid] : []),
   ]);
@@ -327,6 +330,14 @@ function textoAsistentes(total: number): string {
 >
   <script type="application/ld+json" is:inline set:html={eventJsonLdString} />
 
+  {esAdmin && (event.moderationStatus !== 'published' || event.cancelled) && (
+    <div class="mx-auto mt-6 flex max-w-6xl flex-wrap items-center gap-3 rounded-2xl border border-linea bg-fondo-alt px-6 py-4 text-sm text-texto">
+      <span class="mr-auto font-medium">Estado: {event.cancelled ? 'Cancelado' : event.moderationStatus === 'pending_review' ? 'Pendiente de revisión' : 'Rechazado'}</span>
+      <button type="button" data-moderar={event.id} data-estado="published" class="rounded-full bg-acento px-4 py-2 font-medium text-acento-contraste">Aprobar</button>
+      <button type="button" data-moderar={event.id} data-estado="rejected" class="rounded-full border border-linea px-4 py-2 font-medium text-texto">Rechazar</button>
+    </div>
+  )}
+
   {eventCreated && <StatusToast paramKey="created" message="¡Evento publicado correctamente!" />}
   {eventUpdated && <StatusToast paramKey="updated" message="Evento actualizado correctamente." />}
 
@@ -346,7 +357,7 @@ function textoAsistentes(total: number): string {
   */}
   <div
     data-gen={color}
-    data-capacity={event.capacity ?? undefined}
+    data-capacity={!esExterno ? event.capacity ?? undefined : undefined}
     class="mx-auto max-w-6xl px-6 pb-16 pt-10"
   >
     <div class="grid grid-cols-1 gap-x-12 gap-y-10 lg:grid-cols-12 lg:grid-rows-[auto_1fr]">
@@ -354,6 +365,7 @@ function textoAsistentes(total: number): string {
         <h1 class="text-3xl font-bold leading-tight text-texto sm:text-[40px] sm:leading-[46px]">
           {event.title}
         </h1>
+        {esExterno && <p class="mt-2 flex items-center gap-1 text-xs text-tenue"><ExternalLink class="size-3" />{event.sourceAttribution ? `Vía ${event.sourceAttribution}` : 'Fuente externa'}</p>}
 
         {/*
           Quien aparece aqui es siempre la persona (event.organizer), tambien
@@ -363,7 +375,7 @@ function textoAsistentes(total: number): string {
           persona no es quien organiza, es quien lo subio- y se queda en
           "Organiza" cuando es la unica que hay.
         */}
-        <div class="mt-6 flex items-center gap-3">
+        {!esExterno && <div class="mt-6 flex items-center gap-3">
           {event.organizer.avatarUrl ? (
             <img src={event.organizer.avatarUrl} alt="" class="size-11 shrink-0 rounded-full object-cover" />
           ) : (
@@ -390,9 +402,14 @@ function textoAsistentes(total: number): string {
               )}
             </p>
           </div>
-        </div>
+        </div>}
 
-        {event.community ? (
+        {esExterno ? (
+          <div class="mt-5 rounded-2xl border border-linea bg-superficie p-3">
+            <p class="text-xs text-tenue">Organiza</p>
+            {event.organizingEntity?.url ? <a href={event.organizingEntity.url} target="_blank" rel="noopener noreferrer" class="font-semibold text-texto transition hover:text-acento-texto">{event.organizingEntity.name} <ExternalLink class="inline size-4" /></a> : <p class="font-semibold text-texto">{event.organizingEntity?.name ?? event.sourceAttribution ?? 'Fuente externa'}</p>}
+          </div>
+        ) : event.community ? (
           <a
             href={`/comunidades/${event.community.slug}`}
             class="mt-5 flex items-center gap-4 rounded-2xl border border-linea bg-superficie p-3 transition hover:border-[var(--g)]"
@@ -524,7 +541,7 @@ function textoAsistentes(total: number): string {
                   esta oculto, no esta. Al confirmar, el API lo devuelve y el
                   script de abajo lo pinta en este mismo hueco sin recargar.
                 */}
-                {event.meetingUrl && event.modality !== 'presencial' && (
+                {!esExterno && event.meetingUrl && event.modality !== 'presencial' && (
                   <div data-enlace-reunion data-de-pago={esDePago ? 'true' : 'false'} class="mt-0.5">
                     {puedeVerEnlace ? (
                       <a
@@ -581,7 +598,7 @@ function textoAsistentes(total: number): string {
               </span>
               <div class="min-w-0 flex-1">
                 <p class="font-semibold text-texto">{precioLabel}</p>
-                {event.capacity && (
+                {!esExterno && event.capacity && (
                   <p class="text-sm text-suave">
                     <span data-spots>{textoLugares(lugaresRestantes ?? 0)}</span> de {event.capacity}
                   </p>
@@ -589,7 +606,7 @@ function textoAsistentes(total: number): string {
               </div>
             </div>
 
-            <div class="mx-5 h-px bg-linea-suave"></div>
+            {!esExterno && <div class="mx-5 h-px bg-linea-suave"></div>}
 
             {/*
               Cuantos van, ya sin boton: el asistir vive en la barra fija de
@@ -597,7 +614,7 @@ function textoAsistentes(total: number): string {
               iguales a la vista a la vez en escritorio, donde la columna es
               pegajosa y no se va nunca de la pantalla.
             */}
-            <div class="p-5">
+            {!esExterno && <div class="p-5">
               <div class="flex items-center gap-4">
                 <span class="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--g-suave)] text-[var(--g-texto)]">
                   <Users class="size-5" stroke-width={2} />
@@ -606,7 +623,7 @@ function textoAsistentes(total: number): string {
                   {textoAsistentes(rsvpCount)}
                 </p>
               </div>
-            </div>
+            </div>}
 
             <div class="border-t border-linea bg-fondo-alt p-5">
               <ShareButtons event={event} url={pageUrl} icsUrl={icsDataUrl} />
@@ -729,7 +746,7 @@ function textoAsistentes(total: number): string {
           </section>
         )}
 
-        <section>
+        {!esExterno && <section>
           <div class="flex items-center gap-3">
             <h2 class="text-2xl font-bold tracking-tight text-texto">Asistentes</h2>
             <span
@@ -790,10 +807,14 @@ function textoAsistentes(total: number): string {
               </li>
             )}
           </ul>
-        </section>
+        </section>}
       </div>
     </div>
   </div>
+
+  {esExterno && (
+    <p class="mx-auto max-w-6xl px-6 pb-8 text-sm text-suave">¿Organizas este evento? <a href={`/contacto?motivo=reclamar&evento=${encodeURIComponent(event.slug)}`} class="font-medium text-acento-texto hover:underline">Reclama tu comunidad</a></p>
+  )}
 
   {recomendados.length > 0 && (
     <section class="mx-auto max-w-6xl px-6 pb-8">
@@ -878,7 +899,7 @@ function textoAsistentes(total: number): string {
         la suya: es un aviso de que se acaba, no una accion ni un error, y en
         rojo se confundia con el boton que tiene al lado.
       */}
-      {event.capacity && (
+      {!esExterno && event.capacity && (
         <span
           data-spots
           data-gen="amarillo"
@@ -893,7 +914,7 @@ function textoAsistentes(total: number): string {
         interesadas" son el mismo dato contado al reves, y la suya enseña uno,
         no los dos.
       */}
-      {!event.capacity && (
+      {!esExterno && !event.capacity && (
         <p data-rsvp-count class="hidden shrink-0 text-sm text-suave lg:block">
           {textoAsistentes(rsvpCount)}
         </p>
@@ -910,7 +931,9 @@ function textoAsistentes(total: number): string {
         <Check id="barra-compartir-listo" class="hidden size-[18px] text-acento-texto" stroke-width={2.5} />
       </button>
 
-      {eventEnded ? (
+      {esExterno ? (
+        event.externalUrl ? <a href={event.externalUrl} target="_blank" rel="noopener noreferrer" class="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-acento px-8 text-base font-semibold text-acento-contraste transition active:scale-[0.97] hover:opacity-90"><ExternalLink class="size-5" />Registrarse en el sitio oficial</a> : <span class="text-sm text-suave">Registro no disponible</span>
+      ) : eventEnded ? (
         <span class="inline-flex h-12 shrink-0 items-center rounded-full bg-fondo-alt px-6 text-sm font-semibold text-suave">
           Terminó
         </span>
@@ -953,6 +976,18 @@ function textoAsistentes(total: number): string {
 </BaseLayout>
 
 <script>
+  document.querySelectorAll<HTMLButtonElement>('[data-moderar]').forEach((boton) => boton.addEventListener('click', async () => {
+    boton.disabled = true;
+    try {
+      const response = await fetch(`/api/admin/eventos/${encodeURIComponent(boton.dataset.moderar ?? '')}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ moderationStatus: boton.dataset.estado }) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error ?? 'No se pudo moderar el evento.');
+      window.location.reload();
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'No se pudo moderar el evento.');
+      boton.disabled = false;
+    }
+  }));
   const hint = document.getElementById('local-time-hint');
 
   if (hint) {

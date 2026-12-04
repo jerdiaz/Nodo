@@ -5,6 +5,7 @@ import { Ban, FileSpreadsheet, Search, ShieldCheck, Trash2, Users } from '@lucid
 import { getCurrentUser } from '../lib/auth';
 import { isAdmin } from '../lib/firebase/users';
 import { getAdminEventRows } from '../lib/firebase/events';
+import { getSources } from '../lib/firebase/sources';
 import { getAdminUserRows, getUserProfiles, type AdminUserRow } from '../lib/firebase/users';
 import { getCommunities, getMemberCount } from '../lib/firebase/communities';
 import type { NodoCommunity } from '../types/community';
@@ -27,12 +28,20 @@ if (!(await isAdmin(user.uid))) {
 }
 
 let filas: Awaited<ReturnType<typeof getAdminEventRows>> = [];
+let fuentes: Awaited<ReturnType<typeof getSources>> = [];
 
 try {
   filas = await getAdminEventRows();
 } catch (error) {
   console.warn('No se pudo listar los eventos para el panel de administración:', error);
 }
+
+try {
+  fuentes = await getSources();
+} catch (error) {
+  console.warn('No se pudieron listar las fuentes de eventos:', error);
+}
+const pendientes = filas.filter((fila) => fila.originType === 'external' && fila.moderationStatus === 'pending_review');
 
 // Los ultimos treinta dias, las tres series a la vez: no dependen entre si.
 // Cualquiera que falle deja su grafico en ceros en vez de tumbar el panel.
@@ -110,6 +119,21 @@ const modalidadLabel: Record<EventModality, string> = {
       y eventos (el directorio). Sin pestanas: son dos tareas distintas y en
       una sola pagina se ve el alcance de una sola mirada.
     */}
+    <section class="mt-10" id="eventos-externos-pendientes">
+      <h2 class="text-lg font-semibold text-texto">Eventos externos por revisar</h2>
+      {pendientes.length === 0 ? <p class="mt-3 text-sm text-suave">No hay eventos pendientes.</p> : (
+        <ul class="mt-5 space-y-3">
+          {pendientes.map((fila) => <li data-pendiente={fila.id} class="flex flex-wrap items-center gap-3 rounded-2xl border border-linea bg-superficie p-4">
+            <div class="min-w-0 flex-1"><a href={`/eventos/${fila.slug}`} class="font-semibold text-texto hover:text-acento-texto">{fila.title}</a><p class="mt-1 text-xs text-suave">{fila.sourceName ?? 'Fuente externa'} · {formatEventDate(fila.startDate, fila.timezone)} · {formatEventTime(fila.startDate, fila.timezone)}{fila.city ? ` · ${fila.city}` : ''}</p></div>
+            {fila.externalUrl && <a href={fila.externalUrl} target="_blank" rel="noopener noreferrer" class="text-xs font-medium text-acento-texto hover:underline">Ver original</a>}
+            <button type="button" data-moderar={fila.id} data-estado="published" class="rounded-full bg-acento px-3 py-1.5 text-xs font-medium text-acento-contraste">Aprobar</button>
+            <button type="button" data-moderar={fila.id} data-estado="rejected" class="rounded-full border border-linea px-3 py-1.5 text-xs font-medium text-texto">Rechazar</button>
+          </li>)}
+        </ul>
+      )}
+      <p data-moderacion-error class="mt-2 hidden text-sm text-acento-texto"></p>
+    </section>
+
     <section class="mt-10">
       <h2 class="text-lg font-semibold text-texto">Últimos {DIAS} días</h2>
       <p class="mt-1 text-sm text-suave">
@@ -448,6 +472,8 @@ const modalidadLabel: Record<EventModality, string> = {
                   <div class="min-w-0 flex-1">
                     <div class="flex flex-wrap items-center gap-2">
                       <p class="font-semibold text-texto">{fila.title}</p>
+                      {fila.originType === 'external' && <span class="rounded-full border border-linea px-2 py-0.5 text-[11px] font-medium text-suave">Externo · {fila.sourceName ?? 'Fuente externa'}</span>}
+                      {fila.moderationStatus === 'rejected' && <span class="rounded-full bg-acento-suave px-2 py-0.5 text-[11px] font-medium text-acento-texto">Rechazado</span>}
                       {esDeBloqueado && (
                         <span class="inline-flex items-center gap-1 rounded-full bg-acento-suave px-2 py-0.5 text-[11px] font-medium text-acento-texto">
                           <Ban class="size-3" stroke-width={2} />
@@ -474,12 +500,12 @@ const modalidadLabel: Record<EventModality, string> = {
                   </div>
 
                   <div class="flex shrink-0 flex-col items-end gap-2">
-                    <span class="rounded-full border border-linea px-3 py-1 text-xs font-medium text-texto">
+                    {fila.originType !== 'external' && <span class="rounded-full border border-linea px-3 py-1 text-xs font-medium text-texto">
                       <Users class="mr-1 inline size-3.5" stroke-width={2} />
                       {asistentes} {asistentes === 1 ? 'asistente' : 'asistentes'}
                       {aforo ? ` / ${aforo}` : ''}
                       {fila.price ? ` · ${formatEventPrice(fila)}` : ''}
-                    </span>
+                    </span>}
                     <div class="flex flex-wrap justify-end gap-2">
                       <a
                         href={`/eventos/${fila.slug}`}
@@ -487,27 +513,27 @@ const modalidadLabel: Record<EventModality, string> = {
                       >
                         Ver evento
                       </a>
-                      <button
+                      {fila.originType !== 'external' && <button
                         type="button"
                         data-toggle-asistentes={fila.id}
                         class="rounded-full border border-linea px-3 py-1.5 text-xs font-medium text-texto transition hover:border-acento"
                       >
                         Asistentes
-                      </button>
+                      </button>}
                       {/*
                         Siempre visible, como el boton de Asistentes: el
                         contador puede faltar en eventos anteriores a la
                         desnormalizacion de rsvpCount y esconderia la descarga
                         de un evento que si tiene gente.
                       */}
-                      <a
+                      {fila.originType !== 'external' && <a
                         href={`/api/admin/eventos/${encodeURIComponent(fila.id)}/asistentes.xlsx`}
                         download
                         class="rounded-full border border-linea px-3 py-1.5 text-xs font-medium text-texto transition hover:border-acento"
                       >
                         <FileSpreadsheet class="mr-1 inline size-3.5" stroke-width={2} />
                         Excel
-                      </a>
+                      </a>}
                       <button
                         type="button"
                         data-borrar-evento={fila.id}
@@ -520,19 +546,42 @@ const modalidadLabel: Record<EventModality, string> = {
                   </div>
                 </div>
 
-                <div class="asistentes mt-4 hidden" data-panel-asistentes={fila.id}>
+                {fila.originType !== 'external' && <div class="asistentes mt-4 hidden" data-panel-asistentes={fila.id}>
                   <p class="mb-2 text-xs text-suave">Cargando asistentes…</p>
-                </div>
+                </div>}
               </li>
             );
           })}
         </ul>
       )}
     </section>
+    <section class="mt-10">
+      <h2 class="text-lg font-semibold text-texto">Fuentes de eventos</h2>
+      <div class="mt-5 overflow-x-auto rounded-2xl border border-linea bg-superficie">
+        <table class="w-full text-left text-sm"><thead class="border-b border-linea text-xs text-suave"><tr><th class="p-3 font-medium">Nombre</th><th class="p-3 font-medium">Tipo</th><th class="p-3 font-medium">Confianza</th><th class="p-3 font-medium">Activa</th><th class="p-3 font-medium">Última sincronización</th><th class="p-3 font-medium">URL</th></tr></thead>
+        <tbody>{fuentes.map((fuente) => <tr class="border-t border-linea"><td class="p-3 font-medium text-texto">{fuente.name}</td><td class="p-3 text-suave">{fuente.type === 'json_ld' ? 'JSON-LD' : fuente.type === 'ical' ? 'iCal' : 'API'}</td><td class="p-3 text-suave">{fuente.trustLevel === 'trusted' ? 'Confiable' : 'Requiere revisión'}</td><td class="p-3 text-suave">{fuente.isActive ? 'Sí' : 'No'}</td><td class="p-3 text-suave">{fuente.lastSyncedAt ? new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Bogota' }).format(fuente.lastSyncedAt) : 'Nunca'}</td><td class="p-3"><a href={fuente.url} target="_blank" rel="noopener noreferrer" class="break-all text-acento-texto hover:underline">{fuente.url}</a></td></tr>)}</tbody></table>
+        {fuentes.length === 0 && <p class="p-4 text-sm text-suave">No hay fuentes configuradas.</p>}
+      </div>
+    </section>
   </div>
 </BaseLayout>
 
 <script>
+  document.querySelectorAll<HTMLButtonElement>('[data-moderar]').forEach((boton) => boton.addEventListener('click', async () => {
+    const fila = boton.closest<HTMLElement>('[data-pendiente]');
+    fila?.querySelectorAll('button').forEach((control) => (control.disabled = true));
+    try {
+      const response = await fetch(`/api/admin/eventos/${encodeURIComponent(boton.dataset.moderar ?? '')}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ moderationStatus: boton.dataset.estado }) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error ?? 'No se pudo moderar el evento.');
+      fila?.remove();
+      if (!document.querySelector('[data-pendiente]')) document.querySelector('#eventos-externos-pendientes ul')?.replaceWith(Object.assign(document.createElement('p'), { className: 'mt-3 text-sm text-suave', textContent: 'No hay eventos pendientes.' }));
+    } catch (error) {
+      const aviso = document.querySelector<HTMLElement>('[data-moderacion-error]');
+      if (aviso) { aviso.textContent = error instanceof Error ? error.message : 'No se pudo moderar el evento.'; aviso.classList.remove('hidden'); }
+      fila?.querySelectorAll('button').forEach((control) => (control.disabled = false));
+    }
+  }));
   const estadoMensaje = document.getElementById('admin-mensaje') as HTMLParagraphElement;
 
   function mensaje(texto: string, esError = false): void {

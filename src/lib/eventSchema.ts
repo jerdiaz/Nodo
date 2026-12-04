@@ -48,9 +48,9 @@ export function getEventJsonLd(event: NodoEvent, pageUrl: string): Record<string
     // publico.
     organizer: {
       '@type': 'Organization',
-      name: event.community?.name ?? event.organizingEntity?.name ?? event.organizer.name,
+      name: event.originType === 'external' ? event.organizingEntity?.name ?? event.sourceAttribution ?? 'Fuente externa' : event.community?.name ?? event.organizingEntity?.name ?? event.organizer.name,
     },
-    url: pageUrl,
+    url: event.originType === 'external' ? event.externalUrl ?? pageUrl : pageUrl,
   };
 
   // Google pide offers para mostrar el evento como resultado enriquecido, y
@@ -65,7 +65,7 @@ export function getEventJsonLd(event: NodoEvent, pageUrl: string): Record<string
       event.capacity && (event.rsvpCount ?? 0) >= event.capacity
         ? 'https://schema.org/SoldOut'
         : 'https://schema.org/InStock',
-    url: pageUrl,
+    url: event.originType === 'external' ? event.externalUrl ?? pageUrl : pageUrl,
   };
 
   if (event.bannerUrl) {

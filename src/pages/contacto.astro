@@ -4,6 +4,7 @@ import Button from '../components/ui/Button.astro';
 import SocialIcon from '../components/ui/SocialIcon.astro';
 
 const correoSentra = 'atencionsentralabs@gmail.com';
+const eventoReclamado = Astro.url.searchParams.get('motivo') === 'reclamar' ? Astro.url.searchParams.get('evento') : null;
 ---
 
 <BaseLayout title="Contacto — Innvita" description="Cómo ponerte en contacto con Red Global y con quienes desarrollan Innvita.">
@@ -14,6 +15,7 @@ const correoSentra = 'atencionsentralabs@gmail.com';
       Innvita no tiene un equipo de soporte propio: es la cartelera de Red Global. Para lo de la comunidad,
       la comunidad; para lo del sitio, quienes lo construyen.
     </p>
+    {eventoReclamado && <p class="mt-5 rounded-2xl border border-linea bg-superficie p-4 text-sm text-suave">Para reclamar el evento <strong class="text-texto">{eventoReclamado}</strong>, <a href="/comunidades/nueva" class="text-acento-texto hover:underline">crea tu comunidad</a> y escríbenos para vincularlo.</p>}
 
     <div class="mt-10 space-y-6">
       <div class="rounded-3xl border border-linea bg-superficie p-6 shadow-[var(--c-sombra)]">
