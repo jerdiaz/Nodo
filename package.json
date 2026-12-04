@@ -13,7 +13,10 @@
     "astro": "astro",
     "db:seed": "node --env-file-if-exists=.env scripts/seed.mjs",
     "db:backfill-rsvps": "node --env-file-if-exists=.env scripts/backfill-rsvp-counts.mjs",
-    "db:migrar-seguidores": "node --env-file-if-exists=.env scripts/migrar-seguidores.mjs"
+    "db:migrar-seguidores": "node --env-file-if-exists=.env scripts/migrar-seguidores.mjs",
+    "db:migrar-taxonomia": "tsx --env-file-if-exists=.env scripts/migrar-taxonomia.ts",
+    "db:fuentes": "tsx --env-file-if-exists=.env scripts/fuentes.ts",
+    "test": "vitest run"
   },
   "dependencies": {
     "@astrojs/node": "^11.1.5",
@@ -36,6 +39,8 @@
   "devDependencies": {
     "@astrojs/check": "^0.9.10",
     "@types/leaflet": "^1.9.22",
-    "typescript": "^6.0.3"
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
   }
 }
