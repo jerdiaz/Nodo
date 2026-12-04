@@ -330,9 +330,9 @@ function textoAsistentes(total: number): string {
 >
   <script type="application/ld+json" is:inline set:html={eventJsonLdString} />
 
-  {esAdmin && (event.moderationStatus !== 'published' || event.cancelled) && (
+  {esAdmin && (event.moderationStatus !== 'published' || event.cancelled || event.moderatedBy === 'ia') && (
     <div class="mx-auto mt-6 flex max-w-6xl flex-wrap items-center gap-3 rounded-2xl border border-linea bg-fondo-alt px-6 py-4 text-sm text-texto">
-      <span class="mr-auto font-medium">Estado: {event.cancelled ? 'Cancelado' : event.moderationStatus === 'pending_review' ? 'Pendiente de revisión' : 'Rechazado'}</span>
+      <span class="mr-auto font-medium">Estado: {event.cancelled ? 'Cancelado' : event.moderationStatus === 'pending_review' ? 'Pendiente de revisión' : event.moderationStatus === 'published' ? 'Publicado' : 'Rechazado'}{event.moderatedBy === 'ia' && event.moderationReason && <span class="block text-xs font-normal">Decidido por IA: {event.moderationReason}</span>}</span>
       <button type="button" data-moderar={event.id} data-estado="published" class="rounded-full bg-acento px-4 py-2 font-medium text-acento-contraste">Aprobar</button>
       <button type="button" data-moderar={event.id} data-estado="rejected" class="rounded-full border border-linea px-4 py-2 font-medium text-texto">Rechazar</button>
     </div>

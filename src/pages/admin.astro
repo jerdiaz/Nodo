@@ -42,6 +42,8 @@ try {
   console.warn('No se pudieron listar las fuentes de eventos:', error);
 }
 const pendientes = filas.filter((fila) => fila.originType === 'external' && fila.moderationStatus === 'pending_review');
+const decisionesIa = filas.filter((fila) => fila.moderatedBy === 'ia' && (fila.moderationStatus === 'published' || fila.moderationStatus === 'rejected'))
+  .sort((a, b) => (b.moderatedAt?.getTime() ?? 0) - (a.moderatedAt?.getTime() ?? 0)).slice(0, 30);
 
 // Los ultimos treinta dias, las tres series a la vez: no dependen entre si.
 // Cualquiera que falle deja su grafico en ceros en vez de tumbar el panel.
@@ -124,7 +126,7 @@ const modalidadLabel: Record<EventModality, string> = {
       {pendientes.length === 0 ? <p class="mt-3 text-sm text-suave">No hay eventos pendientes.</p> : (
         <ul class="mt-5 space-y-3">
           {pendientes.map((fila) => <li data-pendiente={fila.id} class="flex flex-wrap items-center gap-3 rounded-2xl border border-linea bg-superficie p-4">
-            <div class="min-w-0 flex-1"><a href={`/eventos/${fila.slug}`} class="font-semibold text-texto hover:text-acento-texto">{fila.title}</a><p class="mt-1 text-xs text-suave">{fila.sourceName ?? 'Fuente externa'} · {formatEventDate(fila.startDate, fila.timezone)} · {formatEventTime(fila.startDate, fila.timezone)}{fila.city ? ` · ${fila.city}` : ''}</p></div>
+            <div class="min-w-0 flex-1"><a href={`/eventos/${fila.slug}`} class="font-semibold text-texto hover:text-acento-texto">{fila.title}</a><p class="mt-1 text-xs text-suave">{fila.sourceName ?? 'Fuente externa'} · {formatEventDate(fila.startDate, fila.timezone)} · {formatEventTime(fila.startDate, fila.timezone)}{fila.city ? ` · ${fila.city}` : ''}</p>{fila.moderatedBy === 'ia' && fila.moderationReason && <p class="mt-1 text-xs text-suave">IA: {fila.moderationReason}</p>}</div>
             {fila.externalUrl && <a href={fila.externalUrl} target="_blank" rel="noopener noreferrer" class="text-xs font-medium text-acento-texto hover:underline">Ver original</a>}
             <button type="button" data-moderar={fila.id} data-estado="published" class="rounded-full bg-acento px-3 py-1.5 text-xs font-medium text-acento-contraste">Aprobar</button>
             <button type="button" data-moderar={fila.id} data-estado="rejected" class="rounded-full border border-linea px-3 py-1.5 text-xs font-medium text-texto">Rechazar</button>
@@ -132,6 +134,20 @@ const modalidadLabel: Record<EventModality, string> = {
         </ul>
       )}
       <p data-moderacion-error class="mt-2 hidden text-sm text-acento-texto"></p>
+    </section>
+
+    <section class="mt-8">
+      <h2 class="text-lg font-semibold text-texto">Decisiones recientes de la IA</h2>
+      {decisionesIa.length === 0 ? <p class="mt-3 text-sm text-suave">No hay decisiones recientes.</p> : (
+        <ul class="mt-3 space-y-2">
+          {decisionesIa.map((fila) => <li class="flex flex-wrap items-center gap-3 rounded-xl border border-linea bg-superficie px-4 py-3 text-sm">
+            <a href={`/eventos/${fila.slug}`} class="min-w-0 flex-1 font-medium text-texto hover:text-acento-texto">{fila.title}</a>
+            <span class="text-xs text-suave">{fila.moderationStatus === 'published' ? 'Publicado' : 'Rechazado'}</span>
+            {fila.moderationReason && <span class="w-full text-xs text-suave sm:order-last">{fila.moderationReason}</span>}
+            <button type="button" data-moderar={fila.id} data-estado={fila.moderationStatus === 'published' ? 'rejected' : 'published'} class="rounded-full border border-linea px-3 py-1.5 text-xs font-medium text-texto">{fila.moderationStatus === 'published' ? 'Rechazar' : 'Aprobar'}</button>
+          </li>)}
+        </ul>
+      )}
     </section>
 
     <section class="mt-10">
