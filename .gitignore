@@ -33,3 +33,6 @@ pnpm-debug.log*
 # Propuesta de logo original (imagen pesada de referencia; los assets
 # derivados ya están generados y versionados en public/)
 /logo.jpeg
+
+# Logs del emulador de Firebase (npm run emulador)
+*-debug.log

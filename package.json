@@ -17,7 +17,11 @@
     "db:migrar-taxonomia": "tsx --env-file-if-exists=.env scripts/migrar-taxonomia.ts",
     "db:fuentes": "tsx --env-file-if-exists=.env scripts/fuentes.ts",
     "ingesta": "tsx --env-file-if-exists=.env scripts/ingesta.ts",
-    "test": "vitest run"
+    "test": "vitest run",
+    "emulador": "firebase emulators:start --only firestore",
+    "emulador:sembrar": "tsx --env-file-if-exists=.env scripts/emulador-sembrar.ts",
+    "dev:emulador": "node scripts/con-emulador.mjs astro dev",
+    "ingesta:emulador": "node scripts/con-emulador.mjs tsx --env-file-if-exists=.env scripts/ingesta.ts"
   },
   "dependencies": {
     "@astrojs/node": "^11.1.5",

@@ -4,7 +4,20 @@
     {
       "name": "nodo-dev",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
+      "port": 4321,
+      "autoPort": true
+    },
+    {
+      "name": "nodo-dev-emulador",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev:emulador"
+      ],
       "port": 4321,
       "autoPort": true
     }
