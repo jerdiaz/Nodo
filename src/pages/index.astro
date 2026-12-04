@@ -65,6 +65,7 @@ try {
 
 const timeframeEvents = filterEvents(allEvents, { timeframe });
 const cities = getFilterCities(timeframeEvents);
+const ciudadNombre = cities.find((city) => city.id === ciudad)?.name ?? ciudad;
 const countries = getFilterCountries(timeframeEvents);
 
 const events = filterEvents(allEvents, { modality: modalidad, city: ciudad, country: pais, timeframe, search: query });
@@ -286,7 +287,7 @@ const resultadosTitle = query
   : modalidad
     ? `Eventos ${modalidad === 'hibrido' ? 'híbridos' : modalidad === 'virtual' ? 'virtuales' : 'presenciales'} — Innvita`
     : ciudad
-      ? `Eventos en ${ciudad} — Innvita`
+      ? `Eventos en ${ciudadNombre} — Innvita`
       : 'Innvita — Eventos y cartelera comunitaria';
 const resultadosDescription =
   'Eventos y actividades de las comunidades en la cartelera de Innvita.';
@@ -614,7 +615,7 @@ if (MOSTRAR_PUBLICACIONES) {
               <div class="mt-2 flex items-center gap-2">
                 <h2 class="text-2xl font-bold tracking-tight text-texto">
                   Eventos cerca de{' '}
-                  <span class="text-acento-texto">{ciudad ?? 'ti'}</span>
+                  <span class="text-acento-texto">{ciudadNombre ?? 'ti'}</span>
                 </h2>
 
                 {cities.length > 0 && (
@@ -642,13 +643,13 @@ if (MOSTRAR_PUBLICACIONES) {
                       </a>
                       {cities.map((city) => (
                         <a
-                          href={buildFilterHref({ city })}
+                          href={buildFilterHref({ city: city.id })}
                           class:list={[
                             'block rounded-xl px-3 py-2 text-sm transition hover:bg-fondo-alt',
-                            ciudad === city ? 'font-semibold text-acento-texto' : 'text-suave',
+                            ciudad === city.id ? 'font-semibold text-acento-texto' : 'text-suave',
                           ]}
                         >
-                          {city}
+                          {city.name}
                         </a>
                       ))}
                     </div>

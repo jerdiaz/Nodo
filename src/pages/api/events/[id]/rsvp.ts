@@ -40,6 +40,9 @@ export const POST: APIRoute = async ({ params, cookies }) => {
   }
 
   const data = event.data() ?? {};
+  if (data.originType === 'external' || (data.moderationStatus ?? 'published') !== 'published' || data.cancelled === true) {
+    return jsonResponse({ error: 'Este evento se gestiona en su sitio oficial.' }, 400);
+  }
   const endDate = toDate(data.endDate);
   if (endDate && endDate.getTime() < Date.now()) {
     return jsonResponse({ error: 'Este evento ya terminó.' }, 400);
@@ -160,6 +163,11 @@ export const DELETE: APIRoute = async ({ params, cookies }) => {
 
   if (!event.exists) {
     return jsonResponse({ error: 'Evento no encontrado.' }, 404);
+  }
+
+  const estado = event.data() ?? {};
+  if (estado.originType === 'external' || (estado.moderationStatus ?? 'published') !== 'published' || estado.cancelled === true) {
+    return jsonResponse({ error: 'Este evento se gestiona en su sitio oficial.' }, 400);
   }
 
   const result = await clearRsvp(id, user.uid);

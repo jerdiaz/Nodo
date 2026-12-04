@@ -61,6 +61,8 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   const baseSlug = slugify(rest.title) || 'evento';
   const data = {
     ...rest,
+    originType: 'native',
+    moderationStatus: 'published',
     startDate: Timestamp.fromDate(startDate),
     endDate: Timestamp.fromDate(endDate),
     organizer: {

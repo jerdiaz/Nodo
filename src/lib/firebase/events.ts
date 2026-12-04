@@ -2,7 +2,10 @@ import { Timestamp } from 'firebase-admin/firestore';
 import { getAdminDb } from './server';
 import { getUserProfiles } from './users';
 import { normalizeCityName } from '../eventValidation';
-import { LATAM_COUNTRIES, type EventCountryCode, type NodoEvent } from '../../types/event';
+import { getCiudad, resolverCiudad } from '../catalogo/ciudades';
+import { claveTexto } from '../catalogo/normalizar';
+import { CATEGORIAS, esCategoria } from '../catalogo/categorias';
+import { LATAM_COUNTRIES, type EventCountryCode, type NodoEvent, type ModerationStatus } from '../../types/event';
 
 export interface EventFilters {
   modality?: string;
@@ -11,6 +14,8 @@ export interface EventFilters {
   timeframe?: 'upcoming' | 'past' | 'all';
   search?: string;
   organizerUid?: string;
+  category?: string;
+  includeUnpublished?: boolean;
 }
 
 // Quita tildes/diacríticos antes de comparar, para que "ceramica" encuentre
@@ -52,6 +57,17 @@ export function mapDocToEvent(doc: FirebaseFirestore.DocumentSnapshot): NodoEven
     bannerSmallUrl: data.bannerSmallUrl,
     modality: data.modality,
     city: data.city,
+    cityId: typeof data.cityId === 'string' ? data.cityId : undefined,
+    category: esCategoria(data.category) ? data.category : undefined,
+    originType: data.originType === 'external' ? 'external' : 'native',
+    moderationStatus: data.moderationStatus === 'pending_review' || data.moderationStatus === 'rejected'
+      ? data.moderationStatus : 'published',
+    sourceId: typeof data.sourceId === 'string' ? data.sourceId : undefined,
+    sourceName: typeof data.sourceName === 'string' ? data.sourceName : undefined,
+    externalId: typeof data.externalId === 'string' ? data.externalId : undefined,
+    externalUrl: typeof data.externalUrl === 'string' ? data.externalUrl : undefined,
+    sourceAttribution: typeof data.sourceAttribution === 'string' ? data.sourceAttribution : undefined,
+    cancelled: data.cancelled === true,
     country: data.country,
     venue: data.venue,
     address: data.address,
@@ -115,13 +131,13 @@ async function enrichOrganizers(events: NodoEvent[]): Promise<NodoEvent[]> {
 }
 
 export function filterEvents(events: NodoEvent[], filters?: EventFilters): NodoEvent[] {
-  if (!filters) {
-    return events;
-  }
-
   const now = Date.now();
+  const ciudadFiltro = filters?.city ? getCiudad(filters.city) ?? resolverCiudad(filters.city, filters.country) : null;
 
   return events.filter((event) => {
+    if (!filters?.includeUnpublished && (event.moderationStatus !== 'published' || event.cancelled === true)) return false;
+    if (!filters) return true;
+    if (filters.category && event.category !== filters.category) return false;
     if (filters.organizerUid && event.organizer.uid !== filters.organizerUid) {
       return false;
     }
@@ -135,8 +151,11 @@ export function filterEvents(events: NodoEvent[], filters?: EventFilters): NodoE
     // base. Con igualdad estricta, el campo de ciudad de la cabecera solo
     // acertaria si se escribiera con las mismas mayusculas y tildes que el
     // evento, que es pedirle adivinacion a quien busca.
-    if (filters.city && normalizeForSearch(event.city ?? '') !== normalizeForSearch(filters.city)) {
-      return false;
+    if (filters.city) {
+      if (ciudadFiltro) {
+        const idEvento = event.cityId ?? resolverCiudad(event.city, event.country)?.id;
+        if (idEvento !== ciudadFiltro.id) return false;
+      } else if (claveTexto(event.city ?? '') !== claveTexto(filters.city)) return false;
     }
 
     // Igualdad exacta y no normalizada: el pais se guarda como codigo de una
@@ -185,24 +204,33 @@ export function filterEvents(events: NodoEvent[], filters?: EventFilters): NodoE
 // al comparar (ve normalizeForSearch). Se agrupan aqui por la clave sin
 // tildes, prefiriendo como etiqueta la variante que SI las lleva -mas
 // probable que este bien escrita que la que no.
-export function getFilterCities(events: NodoEvent[]): string[] {
-  const porClave = new Map<string, string>();
+export function getFilterCities(events: NodoEvent[]): { id: string; name: string }[] {
+  const porClave = new Map<string, { id: string; name: string }>();
 
   for (const event of events) {
-    if (!event.city) {
+    if (!event.city && !event.cityId) {
       continue;
     }
 
-    const nombre = normalizeCityName(event.city);
-    const clave = normalizeForSearch(nombre);
+    const catalogada = (event.cityId ? getCiudad(event.cityId) : undefined) ?? resolverCiudad(event.city, event.country);
+    if (!catalogada && !event.city) continue;
+    const nombre = catalogada?.name ?? normalizeCityName(event.city!);
+    const clave = catalogada?.id ?? claveTexto(nombre);
     const actual = porClave.get(clave);
 
-    if (!actual || (/[^\x00-\x7F]/.test(nombre) && !/[^\x00-\x7F]/.test(actual))) {
-      porClave.set(clave, nombre);
+    if (!actual || (/[^\x00-\x7F]/.test(nombre) && !/[^\x00-\x7F]/.test(actual.name))) {
+      porClave.set(clave, { id: clave, name: nombre });
     }
   }
 
-  return [...porClave.values()].sort((a, b) => a.localeCompare(b, 'es'));
+  return [...porClave.values()].sort((a, b) => a.name.localeCompare(b.name, 'es'));
+}
+
+export function getFilterCategories(events: NodoEvent[]): { id: string; name: string; count: number }[] {
+  const publicados = filterEvents(events);
+  return CATEGORIAS.map((categoria) => ({ id: categoria.id, name: categoria.nombre,
+    count: publicados.filter((event) => event.category === categoria.id).length }))
+    .filter((categoria) => categoria.count > 0);
 }
 
 // Los paises que de verdad tienen algun evento proximo, no la lista entera de
@@ -253,15 +281,21 @@ export async function getEventsStartingBetween(desde: Date, hasta: Date): Promis
     .orderBy('startDate', 'asc')
     .get();
 
-  return snapshot.docs.map(mapDocToEvent);
+  return filterEvents(snapshot.docs.map(mapDocToEvent));
 }
 
 // Solo los slugs, para el sitemap: no hace falta el perfil de cada organizador
 // (enrichOrganizers) ni traer el documento entero.
 export async function getEventSlugs(): Promise<string[]> {
   const db = getAdminDb();
-  const snapshot = await db.collection('events').select('slug').get();
-  return snapshot.docs.map((doc) => doc.data()?.slug ?? doc.id);
+  const snapshot = await db.collection('events').select('slug', 'moderationStatus', 'cancelled').get();
+  return snapshot.docs.filter((doc) =>
+    (doc.data()?.moderationStatus ?? 'published') === 'published' && doc.data()?.cancelled !== true)
+    .map((doc) => doc.data()?.slug ?? doc.id);
+}
+
+export async function setModerationStatus(id: string, status: ModerationStatus): Promise<void> {
+  await getAdminDb().collection('events').doc(id).update({ moderationStatus: status });
 }
 
 // El id del documento y el slug siempre son el mismo (asi se crea: .doc(slug)),
@@ -301,6 +335,9 @@ export interface AdminEventRow {
   timezone: string;
   modality: NodoEvent['modality'];
   city?: string;
+  originType: NodoEvent['originType'];
+  moderationStatus: NodoEvent['moderationStatus'];
+  sourceName?: string;
   venue?: string;
   organizerUid: string;
   organizerName: string;
@@ -342,6 +379,10 @@ export async function getAdminEventRows(): Promise<AdminEventRow[]> {
       timezone: data.timezone ?? 'America/Bogota',
       modality: data.modality,
       city: data.city,
+      originType: data.originType === 'external' ? 'external' : 'native',
+      moderationStatus: data.moderationStatus === 'pending_review' || data.moderationStatus === 'rejected'
+        ? data.moderationStatus : 'published',
+      sourceName: typeof data.sourceName === 'string' ? data.sourceName : undefined,
       venue: data.venue,
       organizerUid: organizer.uid ?? '',
       organizerName: organizer.name ?? 'Desconocido',

@@ -17,8 +17,9 @@ service cloud.firestore {
     // de colecciones (users, communities, rsvps, transfer_requests...) no
     // aparece aqui y queda denegado por omision.
     match /events/{eventId} {
-      allow read: if true;
+      allow read: if resource.data.get('moderationStatus', 'published') == 'published';
       allow write: if false;
     }
+    // event_sources y event_external_keys quedan denegadas por omision.
   }
 }

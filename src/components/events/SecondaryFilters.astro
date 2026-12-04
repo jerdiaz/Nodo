@@ -3,7 +3,7 @@ import { cn } from '../../lib/utils';
 import { buildFilterHref } from '../../lib/eventFilterHref';
 
 interface Props {
-  cities: string[];
+  cities: { id: string; name: string }[];
   countries: { code: string; name: string }[];
   selectedModality?: string;
   selectedCity?: string;
@@ -36,7 +36,7 @@ const showCityFilter = !selectedModality || selectedModality === 'presencial';
         <a
           href={buildFilterHref({
             modality: selectedModality,
-            city,
+            city: city.id,
             country: selectedCountry,
             timeframe: selectedTimeframe,
             search: selectedSearch,
@@ -44,12 +44,12 @@ const showCityFilter = !selectedModality || selectedModality === 'presencial';
           })}
           class={cn(
             'rounded-full px-3 py-1 text-xs font-medium transition active:scale-[0.97]',
-            selectedCity === city
+            selectedCity === city.id
               ? 'bg-acento text-acento-contraste'
               : 'bg-superficie text-suave hover:text-texto',
           )}
         >
-          {city}
+          {city.name}
         </a>
       ))}
     </div>

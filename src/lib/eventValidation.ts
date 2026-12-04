@@ -8,6 +8,9 @@ import {
   type EventOrganizingEntity,
 } from '../types/event';
 import { esImagenSubida } from './imagenSubida';
+import { resolverCiudad } from './catalogo/ciudades';
+import { esCategoria, inferirCategoria, type CategoriaId } from './catalogo/categorias';
+import { limpiarEtiquetas } from './catalogo/etiquetas';
 
 const VALID_MODALITIES: EventModality[] = ['presencial', 'virtual', 'hibrido'];
 const DEFAULT_TIMEZONE = 'America/Bogota';
@@ -58,6 +61,8 @@ export interface ValidatedEventInput {
   description: string;
   modality: EventModality;
   city?: string;
+  cityId?: string;
+  category?: CategoriaId;
   country?: EventCountryCode;
   venue?: string;
   address?: string;
@@ -237,19 +242,25 @@ export function validateEventPayload(
     timezone = payload.timezone;
   }
 
-  const tags = Array.isArray(payload.tags)
+  const tagsBrutas = Array.isArray(payload.tags)
     ? payload.tags
         .filter((tag): tag is string => typeof tag === 'string' && tag.trim().length > 0)
         .map((tag) => tag.trim())
     : [];
 
-  if (tags.length > MAX_TAGS) {
+  if (tagsBrutas.length > MAX_TAGS) {
     return { error: `No puedes añadir más de ${MAX_TAGS} etiquetas.` };
   }
 
-  if (tags.some((tag) => tag.length > MAX_TAG_LENGTH)) {
+  if (tagsBrutas.some((tag) => tag.length > MAX_TAG_LENGTH)) {
     return { error: `Ninguna etiqueta puede superar los ${MAX_TAG_LENGTH} caracteres.` };
   }
+  const tags = limpiarEtiquetas(tagsBrutas);
+  if (payload.category !== undefined && payload.category !== null && !esCategoria(payload.category)) {
+    return { error: 'La categoría no es válida.' };
+  }
+  const category = esCategoria(payload.category)
+    ? payload.category : inferirCategoria({ tags, title, description });
 
   // Las dos coordenadas van juntas o no van: con una sola no se puede pintar
   // un punto, y guardarla dejaria el evento en un estado que ninguna pantalla
@@ -340,6 +351,8 @@ export function validateEventPayload(
       description,
       modality: modality as EventModality,
       city: city || undefined,
+      cityId: city ? resolverCiudad(city, countryFinal)?.id : undefined,
+      category,
       country: (countryFinal || undefined) as EventCountryCode | undefined,
       venue: venue || undefined,
       address: address || undefined,

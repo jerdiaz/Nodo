@@ -2,6 +2,7 @@
 import { Bell, ChevronDown, LogOut, Menu, Plus, Search, Settings, ShieldCheck, User } from '@lucide/astro';
 import { getDisplayUser } from '../../lib/auth';
 import { LATAM_COUNTRIES } from '../../types/event';
+import { getCiudad } from '../../lib/catalogo/ciudades';
 import ProviderIcon from '../ui/ProviderIcon.astro';
 
 const user = await getDisplayUser(Astro.cookies);
@@ -17,6 +18,7 @@ const links = [
 // viendo su ciudad escrita al navegar a la ficha de un evento y volver.
 const searchQuery = Astro.url.searchParams.get('q') ?? '';
 const searchCity = Astro.url.searchParams.get('ciudad') ?? '';
+const searchCityName = getCiudad(searchCity)?.name ?? searchCity;
 const searchCountry = Astro.url.searchParams.get('pais') ?? '';
 
 // La cabecera cambia de forma en movil segun se este en la portada o en el
@@ -105,7 +107,7 @@ const enResultados =
           id="nodo-ciudad"
           type="text"
           name="ciudad"
-          value={searchCity}
+          value={searchCityName}
           placeholder="Ciudad"
           aria-label="Filtrar por ciudad"
           autocomplete="off"
@@ -616,6 +618,7 @@ const enResultados =
 
   if (ciudadInput && ciudadLista) {
     interface Ciudad {
+      id: string;
       nombre: string;
       eventos: number;
     }
@@ -669,6 +672,10 @@ const enResultados =
       cerrar();
       ciudadInput!.form?.requestSubmit();
     }
+    ciudadInput.form?.addEventListener('submit', () => {
+      const elegida = (ciudades ?? []).find((ciudad) => clave(ciudad.nombre) === clave(ciudadInput.value));
+      if (elegida) ciudadInput.value = elegida.id;
+    });
 
     function pintar(): void {
       const escrito = clave(ciudadInput!.value);

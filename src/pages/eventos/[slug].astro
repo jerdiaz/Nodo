@@ -30,11 +30,13 @@ import type { UserProfile, VerificationType } from '../../types/profile';
 const { slug } = Astro.params;
 const event = slug ? await getEventBySlug(slug).catch(() => null) : null;
 
-if (!event) {
+const usuarioActual = await getCurrentUser(Astro.cookies);
+const puedeVerOculto = usuarioActual && (await isAdmin(usuarioActual.uid).catch(() => false));
+if (!event || ((event.moderationStatus !== 'published' || event.cancelled) && !puedeVerOculto)) {
   return new Response(null, { status: 404, statusText: 'Evento no encontrado' });
 }
 
-const user = await getCurrentUser(Astro.cookies);
+const user = usuarioActual;
 const isOwner = user?.uid === event.organizer.uid;
 // El admin ve la lista de asistentes de cualquier evento, igual que quien lo
 // organiza. Solo eso: editar y eliminar siguen siendo de quien lo organiza (el

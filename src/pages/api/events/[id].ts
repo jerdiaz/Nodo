@@ -113,6 +113,11 @@ export const PUT: APIRoute = async ({ params, request, cookies }) => {
 
   await docRef.update({
     ...rest,
+    // cityId y category se derivan de la ciudad y las etiquetas: si el nuevo
+    // valor no resuelve, hay que borrar el anterior. Con undefined el Admin SDK
+    // ignoraria el campo y el evento quedaria filtrandose por la ciudad vieja.
+    cityId: rest.cityId ?? FieldValue.delete(),
+    category: rest.category ?? FieldValue.delete(),
     startDate: Timestamp.fromDate(startDate),
     endDate: Timestamp.fromDate(endDate),
     ...(community === undefined ? {} : { community }),

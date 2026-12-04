@@ -1,7 +1,14 @@
 import type { EventCommunity } from './community';
 import type { VerificationType } from './profile';
+import type { CategoriaId } from '../lib/catalogo/categorias';
 
 export type EventModality = 'presencial' | 'virtual' | 'hibrido';
+export type EventOriginType = 'native' | 'external';
+export type ModerationStatus = 'published' | 'pending_review' | 'rejected';
+
+// El organizador sigue obligatorio porque las pantallas existentes leen su uid
+// y nombre; los externos usan este uid sintetico sin atribuirse una cuenta real.
+export const ORGANIZADOR_EXTERNO_UID = '__externo__';
 
 // Las tres que tienen sentido hoy. Es una lista cerrada y no texto libre
 // porque el valor se le pasa tal cual a Intl.NumberFormat, que lanza con un
@@ -71,6 +78,16 @@ export interface NodoEvent {
   bannerSmallUrl?: string;
   modality: EventModality;
   city?: string;
+  cityId?: string;
+  category?: CategoriaId;
+  originType: EventOriginType;
+  moderationStatus: ModerationStatus;
+  sourceId?: string;
+  sourceName?: string;
+  externalId?: string;
+  externalUrl?: string;
+  sourceAttribution?: string;
+  cancelled?: boolean;
   // Se guarda el codigo (ver LATAM_COUNTRIES), no el nombre. Obligatorio
   // junto a city para presencial/hibrido: es donde ocurre.
   //
