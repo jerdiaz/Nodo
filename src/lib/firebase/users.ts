@@ -42,7 +42,10 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
 // sin necesitar indice (a diferencia de un where(documentId(), 'in', ...),
 // que ademas topa en 30 valores).
 export async function getUserProfiles(uids: string[]): Promise<Map<string, UserProfile>> {
-  const uniqueUids = [...new Set(uids)];
+  // Un id reservado de Firestore (__x__) hace fallar el getAll() entero, no
+  // solo ese documento: un solo organizador raro dejaria sin perfiles a toda
+  // la cartelera. Ningun uid real tiene esa forma, asi que se descarta aqui.
+  const uniqueUids = [...new Set(uids)].filter((uid) => uid && !/^__.*__$/.test(uid));
 
   if (uniqueUids.length === 0) {
     return new Map();

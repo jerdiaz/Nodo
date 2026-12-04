@@ -8,7 +8,11 @@ export type ModerationStatus = 'published' | 'pending_review' | 'rejected';
 
 // El organizador sigue obligatorio porque las pantallas existentes leen su uid
 // y nombre; los externos usan este uid sintetico sin atribuirse una cuenta real.
-export const ORGANIZADOR_EXTERNO_UID = '__externo__';
+//
+// No puede tener forma __x__: Firestore reserva esos ids de documento y
+// getUserProfiles (que lee users/<uid> de cada organizador) fallaria entera,
+// dejando la cartelera vacia. Ningun uid de Firebase Auth lleva guion.
+export const ORGANIZADOR_EXTERNO_UID = 'ingesta-externa';
 
 // Las tres que tienen sentido hoy. Es una lista cerrada y no texto libre
 // porque el valor se le pasa tal cual a Intl.NumberFormat, que lanza con un
