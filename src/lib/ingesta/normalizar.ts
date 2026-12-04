@@ -70,5 +70,6 @@ export function normalizarEvento(crudo: EventoCrudo, fuente: EventSource, opcion
     category: inferirCategoria({ title, description, tags }), bannerUrl: http(crudo.imageUrl), price: precio, currency,
     originType: 'external', moderationStatus: fuente.trustLevel === 'trusted' && avisos.length === 0 ? 'published' : 'pending_review',
     sourceId: fuente.id, sourceName: fuente.name, externalId: crudo.externalId, externalUrl,
-    sourceAttribution: atribucion(fuente, externalUrl), cancelled: crudo.status === 'cancelled' } };
+    sourceAttribution: atribucion(fuente, externalUrl), cancelled: crudo.status === 'cancelled',
+    organizingEntity: texto(crudo.organizerName) ? { name: texto(crudo.organizerName), url: http(crudo.organizerUrl) } : undefined } };
 }

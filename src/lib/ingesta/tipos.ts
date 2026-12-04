@@ -5,7 +5,7 @@ export interface EventoCrudo {
   timezone?: string; allDay?: boolean; floating?: boolean; venue?: string; address?: string;
   city?: string; region?: string; countryCode?: string; latitude?: number; longitude?: number;
   onlineUrl?: string; attendanceMode?: 'offline' | 'online' | 'mixed';
-  status?: 'scheduled' | 'cancelled' | 'postponed'; imageUrl?: string; organizerName?: string;
+  status?: 'scheduled' | 'cancelled' | 'postponed'; imageUrl?: string; organizerName?: string; organizerUrl?: string;
   tags?: string[]; price?: number; currency?: string; recurrente?: boolean;
 }
 
@@ -13,7 +13,7 @@ export type EventoNormalizado = Pick<NodoEvent, 'slug' | 'title' | 'description'
   'city' | 'cityId' | 'country' | 'venue' | 'address' | 'latitude' | 'longitude' |
   'startDate' | 'endDate' | 'timezone' | 'tags' | 'category' | 'bannerUrl' | 'price' |
   'currency' | 'originType' | 'moderationStatus' | 'sourceId' | 'sourceName' |
-  'externalId' | 'externalUrl' | 'sourceAttribution' | 'cancelled'> & {
+  'externalId' | 'externalUrl' | 'sourceAttribution' | 'cancelled' | 'organizingEntity'> & {
   clave: string; avisos: string[];
 };
 

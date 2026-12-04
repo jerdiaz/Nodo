@@ -1,4 +1,4 @@
-import { Timestamp, type Firestore } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { createHash } from 'node:crypto';
 import { ORGANIZADOR_EXTERNO_UID } from '../../types/event';
 import type { EventoNormalizado } from './tipos';
@@ -47,7 +47,12 @@ export function crearRepositorioFirestore(db: Firestore, ahora: () => Date = () 
         return { eventId: slug };
       });
     },
-    async actualizar(eventId, cambios) { const marca = Timestamp.fromDate(ahora()); await eventos.doc(eventId).update({ ...limpio(cambios), updatedAt: marca, lastSeenAt: marca }); },
+    async actualizar(eventId, cambios) {
+      const marca = Timestamp.fromDate(ahora());
+      // Un organizador ausente en la fuente debe borrar el dato anterior.
+      const borrados = Object.fromEntries(Object.entries(cambios).filter(([, valor]) => valor === undefined).map(([campo]) => [campo, FieldValue.delete()]));
+      await eventos.doc(eventId).update({ ...limpio(cambios), ...borrados, updatedAt: marca, lastSeenAt: marca });
+    },
     async registrarDuplicado(clave, eventId, sourceId, externalId) {
       await claves.doc(clave).create({ eventId, sourceId: sourceId ?? '', externalId: externalId ?? '', duplicadoDe: true, createdAt: Timestamp.fromDate(ahora()) });
     },

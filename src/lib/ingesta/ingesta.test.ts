@@ -112,6 +112,10 @@ describe('normalizar y deduplicar', () => {
     expect(normal({}, { ...fuente, trustLevel: 'review_required' }).moderationStatus).toBe('pending_review');
     expect(normalizarEvento({ ...crudo, start: '2025-01-01T12:00:00Z' }, fuente, { ahora })).toMatchObject({ ok: false, motivo: 'terminado' });
   });
+  it('conserva el organizador real y su enlace seguro', () => {
+    expect(normal({ organizerName: 'Comunidad Tech', organizerUrl: 'https://organiza.test/' }).organizingEntity).toEqual({ name: 'Comunidad Tech', url: 'https://organiza.test/' });
+    expect(normal({ organizerName: 'Comunidad Tech', organizerUrl: 'javascript:alert(1)' }).organizingEntity).toEqual({ name: 'Comunidad Tech', url: undefined });
+  });
   it('compara titulo, ciudad y fecha', () => {
     const e = normal();
     const candidato = { id: 'x', title: 'ENCUENTRO DE TECNOLOGIA - Luma', startDate: e.startDate, cityId: 'bogota', city: 'Bogotá', modality: e.modality, originType: 'native' as const };
@@ -132,6 +136,16 @@ describe('sincronizacion', () => {
     expect((await sincronizarFuente(fuente, { repo, http, ahora })).actualizados).toBe(1);
     texto = html('b', '2027-01-15T19:00:00-05:00');
     expect((await sincronizarFuente({ ...fuente, id: 'dos' }, { repo, http, ahora })).duplicados).toBe(1);
+  });
+  it('actualiza la entidad organizadora al sincronizar otra vez', async () => {
+    const repo = crearRepositorioMemoria();
+    let nombre = 'Organizador inicial';
+    const http = { obtenerTexto: async () => `<script type="application/ld+json">${JSON.stringify({ '@type': 'Event', '@id': 'org', name: 'Encuentro de Tecnología', startDate: '2027-01-15T18:00:00-05:00', url: 'https://ejemplo.test/org', organizer: { '@type': 'Organization', name: nombre, url: 'https://organiza.test/' } })}</script>` };
+    const primera = await sincronizarFuente(fuente, { repo, http, ahora });
+    expect((await repo.buscarPorClave(primera.muestra[0].clave))?.evento?.organizingEntity?.name).toBe(nombre);
+    nombre = 'Organizador nuevo';
+    expect((await sincronizarFuente(fuente, { repo, http, ahora })).actualizados).toBe(1);
+    expect((await repo.buscarPorClave(primera.muestra[0].clave))?.evento?.organizingEntity?.name).toBe(nombre);
   });
   it('dry run conserva base y deduplica dentro de la corrida', async () => {
     const base = crearRepositorioMemoria(), repo = soloLectura(base);

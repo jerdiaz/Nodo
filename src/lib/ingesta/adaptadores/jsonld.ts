@@ -40,7 +40,7 @@ function convertir(data: Objeto, base: string): EventoCrudo | null {
     onlineUrl: url(objeto(virtual) ? virtual.url : undefined, base),
     attendanceMode: /MixedEventAttendanceMode/i.test(mode) ? 'mixed' : /OnlineEventAttendanceMode/i.test(mode) ? 'online' : /OfflineEventAttendanceMode/i.test(mode) ? 'offline' : undefined,
     status: /EventCancelled/i.test(status) ? 'cancelled' : /EventPostponed/i.test(status) ? 'postponed' : 'scheduled',
-    imageUrl: url(imagen, base), organizerName: cadena(organizador.name),
+    imageUrl: url(imagen, base), organizerName: cadena(organizador.name), organizerUrl: url(organizador.url, base),
     tags: Array.isArray(data.keywords) ? data.keywords.filter((x): x is string => typeof x === 'string') : cadena(data.keywords)?.split(',').map(x => x.trim()),
     price: numero(o.price), currency: cadena(o.priceCurrency) };
 }
