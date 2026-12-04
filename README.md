@@ -1,125 +1,165 @@
-# Nodo
+# Innvita
 
-Plataforma minimalista de eventos y cartelera comunitaria.
+Cartelera de eventos de la Red Global de Emprendimiento en Latinoamérica. Las comunidades publican sus eventos y la gente se inscribe (RSVP); además, la cartelera se alimenta sola con eventos externos (Luma, por ejemplo) que una IA modera antes de publicarlos.
+
+El repositorio y la infraestructura conservan el nombre interno **Nodo** (`/opt/nodo`, contenedor `nodo-app`).
+
+Producción: <https://innvita.funconceptos.org>
 
 ## Stack
 
-- [Astro](https://astro.build) (TypeScript estricto, `output: 'server'`)
+- [Astro](https://astro.build) 100 % SSR (`output: 'server'`, adaptador [`@astrojs/node`](https://docs.astro.build/en/guides/integrations-guide/node/) en modo `standalone`), TypeScript estricto
 - [Tailwind CSS v4](https://tailwindcss.com)
-- [`@astrojs/node`](https://docs.astro.build/en/guides/integrations-guide/node/) (adaptador SSR, modo `standalone`)
-- [Firebase](https://firebase.google.com) (`firebase` en el cliente para Auth, `firebase-admin` en el servidor para Firestore)
-- `@lucide/astro`, `clsx`, `tailwind-merge`
+- [Firebase](https://firebase.google.com): `firebase` en el navegador solo para Auth; `firebase-admin` en el servidor para Firestore, que es el único almacén de datos
+- [Vitest](https://vitest.dev) para los módulos puros y [`tsx`](https://tsx.is) para los scripts en TypeScript
+- Moderación de eventos externos con la API de Meta (modelo `muse-spark-1.3-contributor`)
+
+La arquitectura (sesiones con cookie verificada en servidor, lectura perezosa de secretos, zonas horarias, etc.) está explicada en [AGENTS.md](AGENTS.md).
 
 ## Estructura
 
 ```text
 src/
-├── components/
-│   ├── ui/          # componentes de interfaz genéricos
-│   ├── events/       # componentes del dominio de eventos
-│   └── common/        # Navbar, Footer, etc.
-├── layouts/           # BaseLayout.astro
+├── components/      # ui/, events/, common/ (Navbar, Footer...), admin/
+├── layouts/
 ├── lib/
-│   ├── firebase/       # client.ts (Auth), server.ts (Admin SDK), events.ts (getEvents)
-│   └── utils.ts         # cn, etc.
-├── types/              # tipos de dominio (NodoEvent, etc.)
-└── pages/               # rutas
+│   ├── firebase/    # client.ts (Auth), server.ts (Admin SDK), events, sources, users...
+│   ├── catalogo/    # catálogos cerrados de ciudades y categorías, limpieza de etiquetas (puro)
+│   ├── ingesta/     # pipeline de eventos externos: adaptadores, normalizador, dedupe, IA (puro)
+│   └── email/       # cola de correo transaccional (Resend)
+├── pages/           # rutas y API (src/pages/api)
+└── types/           # NodoEvent, EventSource...
+scripts/             # seed, migraciones, ingesta y emulador (se ejecutan con node/tsx)
 ```
 
 ## Requisitos
 
-- Node.js **>= 22.12.0** (requerido por Astro; ver `engines` en [package.json](package.json))
-- npm
-- Un proyecto de Firebase (opcional para desarrollo local: sin credenciales, la home cae de forma silenciosa al estado vacío del catálogo)
+- Node.js **>= 22.12.0** (ver `engines` en [package.json](package.json)) y npm
+- Un proyecto de Firebase. Sin credenciales la app arranca igual: las páginas caen al estado vacío en vez de fallar.
+- Para el emulador local: [Firebase CLI](https://firebase.google.com/docs/cli) y Java
 
-## Instalación local
+## Desarrollo local
 
 ```bash
 npm install
+cp .env.example .env   # y completa las variables (ver abajo)
+npm run dev            # http://localhost:4321
 ```
 
-### Variables de entorno
+Antes de cada commit:
 
 ```bash
-cp .env.example .env
+npm run check   # astro check + TypeScript estricto
+npm test        # vitest (src/lib/catalogo, src/lib/ingesta)
+npm run build   # build de producción a dist/
 ```
 
-Completa `.env` con las credenciales de tu proyecto de Firebase:
+### Emulador de Firestore
 
-- `PUBLIC_FIREBASE_*`: config del SDK cliente (Auth), tomada de la consola de Firebase → configuración del proyecto.
-- `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`: credenciales de una cuenta de servicio (Firebase Admin), usadas solo en el servidor para leer/escribir en Firestore. `FIREBASE_PRIVATE_KEY` debe conservar los `\n` tal como los entrega la consola.
-
-Si `.env` no está configurado, el build y el servidor funcionan igual: `getEvents()` falla de forma controlada y la home muestra el estado vacío del catálogo.
-
-### Desarrollo
+Para probar la ingesta o el panel de admin sin tocar producción:
 
 ```bash
-npm run dev
+npm run emulador                                   # Firestore en 127.0.0.1:8080, UI en :4000
+npm run emulador:sembrar -- --admin tu@correo.com  # copia (solo lectura) los datos de prod al emulador
+npm run dev:emulador                               # la app apuntando al emulador
+npm run ingesta:emulador -- --todas-iniciales      # sincroniza fuentes y modera con IA en el emulador
 ```
 
-Levanta el servidor de desarrollo en `http://localhost:4321`.
+`FIRESTORE_EMULATOR_HOST` solo se define a través de `scripts/con-emulador.mjs`; los demás comandos van siempre contra el proyecto real.
 
-### Build de producción
+## Variables de entorno
+
+Todas están documentadas en [.env.example](.env.example). Los secretos de servidor se leen con `getSecret()` de `astro:env/server` y son opcionales: si falta uno, la función que lo usa se desactiva sin romper el resto.
+
+| Variable | Cuándo se lee | Para qué |
+| :--- | :--- | :--- |
+| `PUBLIC_FIREBASE_*` (6), `PUBLIC_GOOGLE_MAPS_EMBED_KEY` | **build** | Config del SDK cliente y del mapa, incrustada en el bundle del navegador |
+| `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` | runtime | Cuenta de servicio del Admin SDK (Firestore, Auth) |
+| `GOOGLE_MAPS_SERVER_KEY` | runtime | Búsqueda de lugares en `/api/ubicacion` (sin ella usa Nominatim) |
+| `VISION_*` | runtime | Moderación de imágenes con Cloud Vision (por defecto usa la cuenta de Firebase) |
+| `INSTAGRAM_TOKEN`, `INSTAGRAM_USER_ID` | runtime | Publicaciones de Instagram en la home |
+| `SYNC_SECRET` | runtime | Bearer que autoriza `POST /api/ingesta/sync` y `POST /api/instagram/sync` |
+| `META_AI_API_KEY`, `META_AI_MODEL` | runtime | Moderación con IA de eventos externos (modelo por defecto `muse-spark-1.3-contributor`) |
+| `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_REPLY_TO` | runtime | Correo transaccional |
+
+`FIREBASE_PRIVATE_KEY` debe conservar los `\n` literales tal como los entrega la consola.
+
+## Eventos externos (ingesta)
+
+La cartelera mezcla eventos **nativos** (creados por comunidades) y **externos** (traídos de otras plataformas). Los externos se guardan en la misma colección `events` con `originType: 'external'`, la atribución de su fuente y un `moderationStatus` (`published`, `pending_review` o `rejected`). En la tarjeta y la ficha se muestran como "Vía Luma", el botón de inscripción lleva al sitio oficial y hay un enlace "¿Organizas este evento? Reclama tu comunidad".
+
+Cómo funciona el pipeline (`src/lib/ingesta/`):
+
+1. **Fuentes** en la colección `event_sources` (`ical` o `json_ld`, con `trustLevel` y `isActive`). Las iniciales están en `src/lib/ingesta/fuentesIniciales.ts`.
+2. **Adaptadores**: iCal y JSON-LD (`schema.org/Event`). Respetan `robots.txt`, se identifican como `InnvitaBot/1.0` y hacen una pausa por host. Si la lista no trae hora o descripción, piden la página del evento (con un tope por fuente).
+3. **Normalizador**: fechas en UTC conservando la zona horaria, modalidad, ciudad contra el catálogo maestro (con alias) y categoría cerrada inferida.
+4. **Deduplicación**: misma fuente por `event_external_keys/{fuente}__{hash}` (upsert si cambia hora, lugar o estado); entre fuentes por similitud de título + fecha + ciudad.
+5. **Publicación**: las fuentes `trusted` publican directo; las `review_required` dejan el evento en revisión.
+6. **Moderación con IA** de los pendientes: aprueba, rechaza o deja en revisión con un motivo. Las reglas de seguridad se aplican en código (confianza < 0.7 o evento sin hora nunca se publican) y la decisión de un admin siempre prevalece. Desde `/admin` se ven los pendientes, el motivo de la IA y sus decisiones recientes, que se pueden invertir.
+
+### Comandos
 
 ```bash
-npm run build
+npm run ingesta -- --dry-run --todas-iniciales   # simula sin escribir nada
+npm run ingesta -- --fuente luma-bogota          # sincroniza una fuente registrada
+npm run ingesta -- --url <URL> --tipo json_ld    # prueba una URL suelta
+npm run ingesta -- --sin-ia                      # sincroniza sin moderar
+npm run ingesta -- --solo-ia --limite-ia 20      # solo modera pendientes
+npm run db:fuentes -- --apply                    # registra/actualiza las fuentes iniciales
+npm run db:migrar-taxonomia -- --apply           # cityId, categoría y etiquetas limpias en eventos existentes
 ```
 
-Genera el build SSR en `dist/` (`dist/client` para estáticos, `dist/server` para el servidor Node).
+Los scripts de base de datos simulan por defecto; solo escriben con `--apply`.
 
-### Previsualizar el build
+### Endpoint
 
 ```bash
-npm run preview
+curl -X POST https://innvita.funconceptos.org/api/ingesta/sync \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $SYNC_SECRET"
 ```
 
-Sirve el build de `dist/` localmente con el adaptador Node, tal como correría en producción.
+Acepta `?fuente=<id>`, `?dryRun=1` y `?sinIa=1`. El `Content-Type` es obligatorio: sin él, la protección CSRF de Astro responde 403.
 
-## Despliegue con Docker
+## Despliegue
 
-El [`Dockerfile`](Dockerfile) es multi-stage (`deps` → `build` → `prod-deps` → `runtime`) sobre `node:22-alpine`, y ejecuta el servidor standalone del adaptador Node como usuario no-root.
+Cada push a `main` dispara [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml): entra por SSH al VPS (arm64), hace `git reset --hard origin/main` en `/opt/nodo`, reconstruye con `docker compose up -d --build` y espera a que el contenedor quede `healthy`. La imagen se construye en el propio VPS para que los binarios nativos (`sharp`) correspondan a su arquitectura.
 
-### Build de la imagen
+- Los secretos viven en `/opt/nodo/.env` en el VPS, fuera de git.
+- Las variables `PUBLIC_*` se incrustan al **construir** la imagen. Por eso [`docker-compose.yml`](docker-compose.yml) las pasa como `build.args` además de `env_file`; si se añade una nueva `PUBLIC_*`, hay que agregarla en el `Dockerfile` y en `docker-compose.yml`.
+- El contenedor escucha solo en `127.0.0.1:4321`; nginx termina el TLS delante.
+- `package-lock.json` debe estar sincronizado con el npm del contenedor (npm 10): si `npm ci` falla en el despliegue, regenera el lock con `npx npm@10 install --package-lock-only`.
 
-Las variables `PUBLIC_FIREBASE_*` se incrustan en el JavaScript del navegador **en el momento del build** (no al arrancar el contenedor), así que hay que pasarlas como `--build-arg`. Con un `.env` local ya completado, este comando las toma automáticamente:
+### Sincronización periódica
+
+Un cron del usuario `ubuntu` en el VPS ejecuta `/home/ubuntu/innvita-sync.sh` cada 6 horas (00:17, 06:17, 12:17 y 18:17, hora de Bogotá). El script lee `SYNC_SECRET` de `/opt/nodo/.env`, llama al endpoint de ingesta directamente en `127.0.0.1:4321` y deja el resultado en `/home/ubuntu/innvita-sync.log`.
+
+### Docker a mano
+
+Para construir y correr la imagen fuera del VPS:
 
 ```bash
 docker build $(grep '^PUBLIC_' .env | sed 's/^/--build-arg /') -t nodo:latest .
+docker run -d --name nodo -p 4321:4321 --env-file .env nodo:latest
 ```
 
-(Si prefieres no depender de `grep`/`sed`, pasa cada `--build-arg PUBLIC_FIREBASE_X=valor` a mano — son las mismas seis variables `PUBLIC_*` de [`.env.example`](.env.example).)
-
-### Ejecutar el contenedor
-
-Los secretos del Admin SDK (`FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`), en cambio, se leen en tiempo de ejecución — nunca se hornean en la imagen, se pasan al arrancar el contenedor:
-
-```bash
-docker run -d --name nodo -p 4321:4321 \
-  -e FIREBASE_PROJECT_ID=... \
-  -e FIREBASE_CLIENT_EMAIL=... \
-  -e FIREBASE_PRIVATE_KEY='...' \
-  nodo:latest
-```
-
-La app queda disponible en `http://localhost:4321`. Ojo con `FIREBASE_PRIVATE_KEY`: si usas `docker run --env-file` en vez de `-e`, ese mecanismo de Docker no quita comillas como sí hace `dotenv` — pasa el valor sin comillas envolventes en ese caso, o usa `-e` con comillas de shell simples como en el ejemplo.
-
-### Variables de entorno relevantes
-
-| Variable | Default (Dockerfile) | Cuándo se usa | Descripción                          |
-| :------- | :-------------------- | :--- | :------------------------------------ |
-| `HOST`   | `0.0.0.0`              | runtime | Host donde escucha el servidor Node   |
-| `PORT`   | `4321`                 | runtime | Puerto donde escucha el servidor Node |
-| `PUBLIC_FIREBASE_*` (6 variables) | — | **build** (`--build-arg`) | Config del SDK cliente de Firebase, incrustada en el bundle del navegador |
-| `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` | — | runtime (`-e`) | Credenciales del Admin SDK, nunca en la imagen |
-
-Para desplegar en un proveedor (Fly.io, Railway, Render, un VPS, etc.), construye y publica la imagen con `docker build`/`docker push` y expón el puerto `4321` (o el que definas vía `PORT`).
+Con `--env-file`, Docker no quita comillas como `dotenv`: pasa `FIREBASE_PRIVATE_KEY` sin comillas envolventes.
 
 ## Scripts
 
-| Comando            | Acción                                          |
-| :------------------ | :----------------------------------------------- |
-| `npm run dev`        | Servidor de desarrollo en `localhost:4321`       |
-| `npm run build`       | Build de producción a `./dist/`                  |
-| `npm run preview`      | Sirve el build localmente antes de desplegar     |
-| `npm run check`        | Chequeo de tipos estricto (`astro check`)          |
-| `npm run astro ...`     | Ejecuta el CLI de Astro (`astro add`, `astro check`, etc.) |
+| Comando | Acción |
+| :--- | :--- |
+| `npm run dev` | Servidor de desarrollo en `localhost:4321` |
+| `npm run build` / `npm run preview` | Build de producción a `dist/` y servirlo localmente |
+| `npm run check` | `astro check` + TypeScript estricto |
+| `npm test` | Tests de los módulos puros (vitest) |
+| `npm run ingesta -- ...` | Sincroniza fuentes externas y modera con IA (ver arriba) |
+| `npm run db:fuentes` | Registra las fuentes iniciales (`--apply` para escribir) |
+| `npm run db:migrar-taxonomia` | Normaliza ciudad, categoría y etiquetas (`--apply` para escribir) |
+| `npm run db:seed` | Siembra 4 eventos de ejemplo |
+| `npm run db:backfill-rsvps` | Recalcula los contadores de asistentes |
+| `npm run db:migrar-seguidores` | Pasa los antiguos "miembros" por Seguir a la colección de seguidores |
+| `npm run emulador` | Emulador de Firestore |
+| `npm run emulador:sembrar` | Copia datos de producción al emulador (`--admin <correo>`) |
+| `npm run dev:emulador` | App en desarrollo contra el emulador |
+| `npm run ingesta:emulador -- ...` | Ingesta contra el emulador |
