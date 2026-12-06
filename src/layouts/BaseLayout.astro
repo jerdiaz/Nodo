@@ -5,6 +5,7 @@ import Footer from '../components/common/Footer.astro';
 import LoginModal from '../components/common/LoginModal.astro';
 import LoginBanner from '../components/common/LoginBanner.astro';
 import { getCurrentUser } from '../lib/auth';
+import { ORGANIZATION, SITE_DESCRIPTION, SITE_NAME, SITE_URL, absoluteUrl, jsonLdString } from '../lib/site';
 
 interface Props {
   title?: string;
@@ -16,14 +17,18 @@ interface Props {
       de acceso se calla: dos piezas fijas apiladas en el mismo borde no se
       pueden leer. */
   barraInferior?: boolean;
+  /** Bloques JSON-LD propios de la pagina (Event, BreadcrumbList...). Los de
+      la organizacion y el sitio los pone siempre el layout. */
+  jsonLd?: Record<string, unknown>[];
 }
 
 const {
-  title = 'Innvita — Eventos y cartelera comunitaria',
-  description = 'Descubre y publica eventos locales en Innvita, la cartelera comunitaria minimalista.',
+  title = `${SITE_NAME} — Eventos y cartelera comunitaria`,
+  description = SITE_DESCRIPTION,
   image,
   type = 'website',
   barraInferior = false,
+  jsonLd = [],
 } = Astro.props;
 
 // Solo hace falta saber si hay sesion, no quien es: getCurrentUser verifica
@@ -32,9 +37,35 @@ const {
 // puede consultarla por su cuenta.
 const haySesion = (await getCurrentUser(Astro.cookies)) !== null;
 
-const siteOrigin = Astro.site?.origin ?? Astro.url.origin;
-const canonicalUrl = new URL(Astro.url.pathname, siteOrigin).toString();
-const ogImageUrl = new URL(image || '/og-innvita.png', siteOrigin).toString();
+// Sin barra final salvo en la portada: el middleware ya redirige /x/ a /x,
+// pero el canonical no debe depender de eso.
+const canonicalUrl = absoluteUrl(Astro.url.pathname.replace(/(.)\/+$/, '$1'));
+const ogImageUrl = new URL(image || '/og-innvita.png', SITE_URL).toString();
+
+// Organizacion y sitio en todas las paginas, con @id fijo: los bloques de
+// cada pagina (un Event, una comunidad) pueden apuntar a ellos sin repetirlos.
+const bloquesJsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    '@id': `${SITE_URL}/#organization`,
+    name: ORGANIZATION.name,
+    url: ORGANIZATION.url,
+    logo: absoluteUrl('/logo-icon.png'),
+    sameAs: ORGANIZATION.sameAs,
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    '@id': `${SITE_URL}/#website`,
+    name: SITE_NAME,
+    url: `${SITE_URL}/`,
+    description: SITE_DESCRIPTION,
+    inLanguage: 'es-CO',
+    publisher: { '@id': `${SITE_URL}/#organization` },
+  },
+  ...jsonLd,
+];
 ---
 
 <html lang="es">
@@ -97,6 +128,7 @@ const ogImageUrl = new URL(image || '/og-innvita.png', siteOrigin).toString();
 
     <meta property="og:type" content={type} />
     <meta property="og:locale" content="es_CO" />
+    <meta property="og:site_name" content={SITE_NAME} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonicalUrl} />
@@ -104,14 +136,15 @@ const ogImageUrl = new URL(image || '/og-innvita.png', siteOrigin).toString();
     <meta property="og:image:alt" content={title} />
 
     {/*
-      La tarjeta con imagen grande pide un og:image de 1200x630: el logo
-      cuadrado de la home no lo es, asi que la home va con la tarjeta resumida
-      y solo los articulos (eventos, con banner 16:9) con la grande.
+      Tarjeta grande en todas: la imagen general (og-innvita.png) ya es de
+      1200x630 y los eventos usan su banner 16:9.
     */}
-    <meta name="twitter:card" content={type === 'article' ? 'summary_large_image' : 'summary'} />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImageUrl} />
+
+    {bloquesJsonLd.map((bloque) => <script type="application/ld+json" is:inline set:html={jsonLdString(bloque)} />)}
   </head>
   <body
     class="flex min-h-screen flex-col bg-fondo text-texto antialiased"
