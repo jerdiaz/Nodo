@@ -19,6 +19,7 @@ import { getAttendeeFaces } from '../../lib/firebase/rsvps';
 import { formatMonthYear } from '../../lib/format';
 import { CalendarDays, Check, LogOut, Pencil, ShieldCheck, ShieldOff, Users, X } from '@lucide/astro';
 import type { NodoEvent } from '../../types/event';
+import { SITE_NAME, SITE_URL, absoluteUrl, seoDescription, seoTitle } from '../../lib/site';
 
 const community = await getCommunityBySlug(Astro.params.slug ?? '');
 
@@ -56,6 +57,38 @@ const caras = await getAttendeeFaces(eventos.map((event) => event.id), 4).catch(
 
 const miembros = await getMemberCount(community.id).catch(() => 0);
 
+// La descripcion que escribe cada comunidad suele ser una etiqueta ("Emprendimiento
+// e innovacion"): sola no le dice nada a quien la ve en Google. Se completa con
+// lo que la pagina ofrece de verdad.
+const resumenEventos = proximos.length === 1
+  ? '1 evento próximo'
+  : proximos.length > 1
+    ? `${proximos.length} eventos próximos`
+    : 'sus eventos';
+const descripcionSeo = seoDescription(
+  `${community.name} en Innvita${community.description ? `: ${community.description.replace(/[.\s]+$/, '')}` : ''}. Consulta ${resumenEventos}, talleres y convocatorias de la comunidad.`,
+);
+const comunidadUrl = absoluteUrl(`/comunidades/${community.slug}`);
+const comunidadJsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    name: community.name,
+    url: comunidadUrl,
+    ...(community.description ? { description: community.description } : {}),
+    ...(community.avatarUrl ? { logo: community.avatarUrl } : {}),
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: SITE_NAME, item: `${SITE_URL}/` },
+      { '@type': 'ListItem', position: 2, name: 'Comunidades', item: absoluteUrl('/comunidades') },
+      { '@type': 'ListItem', position: 3, name: community.name, item: comunidadUrl },
+    ],
+  },
+];
+
 // Solo se leen si hace falta pintarlas: nadie mas que quien administra ve
 // solicitudes ni la lista de miembros. El dueño se excluye de "miembros": no
 // es alguien a quien esta lista pueda tocarle el rol, ya administra siempre.
@@ -79,7 +112,7 @@ function nombreDe(uid: string): string {
 }
 ---
 
-<BaseLayout title={`${community.name} — Innvita`} description={community.description ?? `Comunidad ${community.name} en Innvita.`}>
+<BaseLayout title={seoTitle(community.name)} description={descripcionSeo} jsonLd={comunidadJsonLd}>
   <div class="mx-auto max-w-[1200px] px-6 pb-24 pt-12">
     <header class="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
       <div class="flex min-w-0 items-start gap-5">
