@@ -1,0 +1,19 @@
+# Innvita
+
+> Innvita es la cartelera de eventos de Red Global, el capítulo colombiano de Global Entrepreneurship Network (GEN), impulsada por la Fundación Conceptos. Reúne en un solo sitio los talleres, encuentros, convocatorias y premios del ecosistema de emprendimiento e innovación en Colombia.
+
+Quien organiza un evento lo publica con fecha, lugar y modalidad (presencial, virtual o híbrida). Quien quiere asistir lo encuentra en la cartelera, confirma su asistencia y lo agrega a su calendario. Cada comunidad es responsable de lo que publica; algunos eventos se importan de fuentes externas y enlazan a su página original.
+
+## Páginas clave
+
+- [Cartelera de eventos](https://innvita.funconceptos.org/): próximos eventos, con filtros por ciudad, categoría y modalidad.
+- [Calendario](https://innvita.funconceptos.org/calendario): agenda de próximos eventos por fecha.
+- [Comunidades](https://innvita.funconceptos.org/comunidades): organizaciones y redes que publican en Innvita.
+- [Acerca de](https://innvita.funconceptos.org/acerca): qué es Innvita y a quién sirve.
+- [Contacto](https://innvita.funconceptos.org/contacto)
+- [Sitemap](https://innvita.funconceptos.org/sitemap.xml): lista completa de eventos y comunidades publicados.
+
+## Quién está detrás
+
+- Red Global Colombia / Fundación Conceptos: https://funconceptos.org
+- Desarrollo: Sentra Labs, https://sentralabs.co
