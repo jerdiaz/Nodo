@@ -46,7 +46,7 @@ const propia = user ? await getCommunityByOwner(user.uid).catch(() => null) : nu
 const eliminada = Astro.url.searchParams.get('deleted') === 'true';
 ---
 
-<BaseLayout title="Comunidades — Innvita" description="Comunidades que publican en la cartelera de Innvita.">
+<BaseLayout title="Comunidades — Innvita" description="Redes, universidades y organizaciones del ecosistema emprendedor que publican sus eventos en Innvita. Sigue a las que te interesan.">
   {eliminada && <StatusToast paramKey="deleted" message="Comunidad eliminada." />}
   <div class="mx-auto max-w-[1200px] px-6 pb-24 pt-12">
     <div class="flex flex-wrap items-end justify-between gap-4">
