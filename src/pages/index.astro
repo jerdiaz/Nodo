@@ -140,17 +140,18 @@ const collage = [
 ];
 
 // Iconos sueltos alrededor del titular. El titular ocupa tres lineas de
-// distinto ancho y deja unos 100-150px de aire a cada lado dentro de la propia
-// columna: ahi caben sin tocar el texto, y el hueco deja de leerse vacio.
+// distinto ancho y deja unos 80px de aire a cada lado dentro de la propia
+// columna: pegados al filo caben sin tocar el texto (antes, con un titular mas
+// corto, iban 6-22px hacia dentro), y el hueco deja de leerse vacio.
 //
 // Son los mismos iconos y los mismos colores del anillo de GEN que usan las
 // tarjetas de categoria, para que la portada hable un solo idioma. La lista es
 // fija: no representan datos, son decoracion, y por eso van con aria-hidden.
 const iconosBanner = [
-  { Icono: Palette, color: 'magenta', giro: '-rotate-6', sitio: 'left-[18px] top-[2px]' },
-  { Icono: Users, color: 'azul', giro: 'rotate-6', sitio: 'right-[6px] top-[30px]' },
-  { Icono: GraduationCap, color: 'verde', giro: 'rotate-3', sitio: 'left-[22px] top-[84px]' },
-  { Icono: Music, color: 'amarillo', giro: '-rotate-3', sitio: 'right-[18px] top-[92px]' },
+  { Icono: Palette, color: 'magenta', giro: '-rotate-6', sitio: 'left-0 top-[2px]' },
+  { Icono: Users, color: 'azul', giro: 'rotate-6', sitio: 'right-0 top-[30px]' },
+  { Icono: GraduationCap, color: 'verde', giro: 'rotate-3', sitio: 'left-0 top-[84px]' },
+  { Icono: Music, color: 'amarillo', giro: '-rotate-3', sitio: 'right-0 top-[92px]' },
 ] as const;
 
 // Ilustracion de fondo de la tarjeta de cierre, una sola imagen como la de
@@ -364,17 +365,18 @@ if (MOSTRAR_PUBLICACIONES) {
           linea y la ultima son las cortas, asi que las esquinas son
           precisamente el sitio que queda libre.
 
-          Entre 432 y 559 desaparecen: en esa franja el titular se reparte en
-          cuatro lineas que ocupan casi todo el ancho -a 480 la primera deja
-          25px libres a cada lado- y no hay esquina donde ponerlos sin pisar el
-          texto. Medido ancho por ancho; por debajo y por encima sobra sitio.
+          Desde 432 desaparecen: el titular se reparte en cuatro lineas, o en
+          tres con la primera ("Eventos de emprendimiento") casi a todo el
+          ancho -a 600 los pisaba 29px-, y no hay esquina donde ponerlos sin
+          tapar texto. Desde md ya estan los iconos grandes a los lados.
+          Medido ancho por ancho; por debajo de 432 sobra sitio.
         */}
         {iconosBanner.map(({ Icono, color, giro }, indice) => (
           <span
             data-gen={color}
             aria-hidden="true"
             class:list={[
-              'pointer-events-none absolute grid size-10 place-items-center rounded-2xl bg-superficie shadow-[var(--c-sombra)] min-[432px]:max-[559px]:hidden md:hidden',
+              'pointer-events-none absolute grid size-10 place-items-center rounded-2xl bg-superficie shadow-[var(--c-sombra)] min-[432px]:hidden',
               indice % 2 === 0 ? 'left-0' : 'right-0',
               indice < 2 ? 'top-0' : 'bottom-0',
               giro,
