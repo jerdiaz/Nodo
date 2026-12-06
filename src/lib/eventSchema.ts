@@ -43,7 +43,8 @@ export function getEventJsonLd(event: NodoEvent, pageUrl: string): Record<string
   const jsonLd: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': 'Event',
-    name: event.title,
+    // Sin la coma o el separador colgante que traen algunos titulos importados.
+    name: event.title.trim().replace(/[\s,;:|·\-–—]+$/u, ''),
     description: event.description,
     startDate: event.startDate.toISOString(),
     endDate: event.endDate.toISOString(),
