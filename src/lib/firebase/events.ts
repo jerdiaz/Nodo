@@ -299,12 +299,14 @@ export async function getEventsStartingBetween(desde: Date, hasta: Date): Promis
 
 // Solo los slugs, para el sitemap: no hace falta el perfil de cada organizador
 // (enrichOrganizers) ni traer el documento entero.
-export async function getEventSlugs(): Promise<string[]> {
+// Para el sitemap. updateTime es el del documento en Firestore: cambia con
+// cualquier edicion o sincronizacion, que es justo lo que lastmod anuncia.
+export async function getEventSlugs(): Promise<{ slug: string; updatedAt: Date }[]> {
   const db = getAdminDb();
   const snapshot = await db.collection('events').select('slug', 'moderationStatus', 'cancelled').get();
   return snapshot.docs.filter((doc) =>
     (doc.data()?.moderationStatus ?? 'published') === 'published' && doc.data()?.cancelled !== true)
-    .map((doc) => doc.data()?.slug ?? doc.id);
+    .map((doc) => ({ slug: doc.data()?.slug ?? doc.id, updatedAt: doc.updateTime.toDate() }));
 }
 
 export async function setModerationStatus(id: string, status: ModerationStatus): Promise<void> {
