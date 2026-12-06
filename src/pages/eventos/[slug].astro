@@ -10,7 +10,8 @@ import { filterEvents, getEventBySlug, getEvents } from '../../lib/firebase/even
 import { normalizeCityName } from '../../lib/eventValidation';
 import type { NodoEvent } from '../../types/event';
 import { getAttendeeFaces, getRsvpEntries, getRsvpInfo } from '../../lib/firebase/rsvps';
-import { getEventJsonLd } from '../../lib/eventSchema';
+import { getEventBreadcrumbJsonLd, getEventJsonLd } from '../../lib/eventSchema';
+import { absoluteUrl, seoDescription, seoTitle } from '../../lib/site';
 import { getGoogleCalendarUrl, getIcsDataUrl } from '../../lib/calendar';
 import {
   formatEventDate,
@@ -247,10 +248,10 @@ const celularAsistente = pagoPendiente ? (await getUserProfile(user!.uid).catch(
 
 const googleCalendarUrl = getGoogleCalendarUrl(event, { conEnlaceDeReunion: puedeVerEnlace });
 const icsDataUrl = getIcsDataUrl(event, { conEnlaceDeReunion: puedeVerEnlace });
-const pageUrl = new URL(Astro.url.pathname, Astro.site?.origin ?? Astro.url.origin).toString();
-// Escapa "<" para que una descripción de evento con "</script>" no pueda cerrar
-// este bloque JSON-LD e inyectar HTML/JS — el texto es contenido de usuario sin sanitizar.
-const eventJsonLdString = JSON.stringify(getEventJsonLd(event, pageUrl)).replace(/</g, '\\u003c');
+const pageUrl = absoluteUrl(`/eventos/${event.slug}`);
+// El layout los escapa al pintarlos (jsonLdString): la descripcion es texto
+// de usuario y un "</script>" dentro cerraria el bloque.
+const eventJsonLd = [getEventJsonLd(event, pageUrl), getEventBreadcrumbJsonLd(event, pageUrl)];
 
 // Otros eventos al pie de la ficha, como el "You may also like" de Meetup.
 //
@@ -322,14 +323,13 @@ function textoAsistentes(total: number): string {
 ---
 
 <BaseLayout
-  title={`${event.title} — Innvita`}
-  description={event.description}
+  title={seoTitle(event.title)}
+  description={seoDescription(event.description)}
+  jsonLd={eventJsonLd}
   image={event.bannerUrl}
   type="article"
   barraInferior
 >
-  <script type="application/ld+json" is:inline set:html={eventJsonLdString} />
-
   {esAdmin && (event.moderationStatus !== 'published' || event.cancelled || event.moderatedBy === 'ia') && (
     <div class="mx-auto mt-6 flex max-w-6xl flex-wrap items-center gap-3 rounded-2xl border border-linea bg-fondo-alt px-6 py-4 text-sm text-texto">
       <span class="mr-auto font-medium">Estado: {event.cancelled ? 'Cancelado' : event.moderationStatus === 'pending_review' ? 'Pendiente de revisión' : event.moderationStatus === 'published' ? 'Publicado' : 'Rechazado'}{event.moderatedBy === 'ia' && event.moderationReason && <span class="block text-xs font-normal">Decidido por IA: {event.moderationReason}</span>}</span>

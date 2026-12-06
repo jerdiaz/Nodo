@@ -1,4 +1,5 @@
 import type { NodoEvent } from '../types/event';
+import { SITE_NAME, SITE_URL, absoluteUrl, seoTitle } from './site';
 
 const ATTENDANCE_MODE: Record<NodoEvent['modality'], string> = {
   presencial: 'https://schema.org/OfflineEventAttendanceMode',
@@ -33,6 +34,12 @@ export function getEventJsonLd(event: NodoEvent, pageUrl: string): Record<string
     });
   }
 
+  const organizerUrl = event.originType === 'external'
+    ? event.organizingEntity?.url
+    : event.community
+      ? absoluteUrl(`/comunidades/${event.community.slug}`)
+      : event.organizingEntity?.url;
+
   const jsonLd: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': 'Event',
@@ -49,6 +56,7 @@ export function getEventJsonLd(event: NodoEvent, pageUrl: string): Record<string
     organizer: {
       '@type': 'Organization',
       name: event.originType === 'external' ? event.organizingEntity?.name ?? event.sourceAttribution ?? 'Fuente externa' : event.community?.name ?? event.organizingEntity?.name ?? event.organizer.name,
+      ...(organizerUrl ? { url: organizerUrl } : {}),
     },
     url: event.originType === 'external' ? event.externalUrl ?? pageUrl : pageUrl,
   };
@@ -73,4 +81,22 @@ export function getEventJsonLd(event: NodoEvent, pageUrl: string): Record<string
   }
 
   return jsonLd;
+}
+
+// Migas: Innvita > comunidad (si la hay) > evento. Google las muestra en
+// lugar de la URL larga del slug.
+export function getEventBreadcrumbJsonLd(event: NodoEvent, pageUrl: string): Record<string, unknown> {
+  const pasos: { name: string; item: string }[] = [{ name: SITE_NAME, item: `${SITE_URL}/` }];
+
+  if (event.community) {
+    pasos.push({ name: event.community.name, item: absoluteUrl(`/comunidades/${event.community.slug}`) });
+  }
+
+  pasos.push({ name: seoTitle(event.title, ''), item: pageUrl });
+
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: pasos.map((paso, i) => ({ '@type': 'ListItem', position: i + 1, ...paso })),
+  };
 }
