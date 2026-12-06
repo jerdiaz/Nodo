@@ -5,7 +5,7 @@ import Footer from '../components/common/Footer.astro';
 import LoginModal from '../components/common/LoginModal.astro';
 import LoginBanner from '../components/common/LoginBanner.astro';
 import { getCurrentUser } from '../lib/auth';
-import { ORGANIZATION, SITE_DESCRIPTION, SITE_NAME, SITE_URL, absoluteUrl, jsonLdString } from '../lib/site';
+import { ORGANIZATION, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL, absoluteUrl, jsonLdString } from '../lib/site';
 
 interface Props {
   title?: string;
@@ -23,7 +23,7 @@ interface Props {
 }
 
 const {
-  title = `${SITE_NAME} — Eventos y cartelera comunitaria`,
+  title = SITE_TITLE,
   description = SITE_DESCRIPTION,
   image,
   type = 'website',

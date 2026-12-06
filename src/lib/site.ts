@@ -4,8 +4,12 @@
 
 export const SITE_URL = 'https://innvita.funconceptos.org';
 export const SITE_NAME = 'Innvita';
+// Palabra clave principal de la portada: "eventos de emprendimiento e
+// innovacion en Colombia". Va primero en el title, con la marca al final, y
+// se repite en la description, el H1 y el primer parrafo de index.astro.
+export const SITE_TITLE = `Eventos de emprendimiento e innovación en Colombia | ${SITE_NAME}`;
 export const SITE_DESCRIPTION =
-  'Descubre y publica eventos locales en Innvita, la cartelera comunitaria minimalista.';
+  'Talleres, encuentros, convocatorias y premios del ecosistema emprendedor en Colombia. Encuentra eventos presenciales y virtuales y confirma tu asistencia.';
 
 // Quien esta detras: Red Global, capitulo colombiano de GEN, de la Fundacion
 // Conceptos. Son los perfiles que ya enlaza el pie de pagina.

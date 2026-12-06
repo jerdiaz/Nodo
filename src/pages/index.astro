@@ -249,9 +249,9 @@ const resultadosTitle = query
     ? `Eventos ${modalidad === 'hibrido' ? 'híbridos' : modalidad === 'virtual' ? 'virtuales' : 'presenciales'} — Innvita`
     : ciudad
       ? `Eventos en ${ciudadNombre} — Innvita`
-      : 'Innvita — Eventos y cartelera comunitaria';
+      : 'Todos los eventos de emprendimiento — Innvita';
 const resultadosDescription =
-  'Eventos y actividades de las comunidades en la cartelera de Innvita.';
+  'Eventos de emprendimiento e innovación de las comunidades del ecosistema en Colombia, en la cartelera de Innvita.';
 
 // Publicaciones de Instagram, cacheadas en Firestore por /api/instagram/sync.
 // Se lee de ahi y no de Instagram: consultar en cada visita gastaria cuota y
@@ -384,15 +384,15 @@ if (MOSTRAR_PUBLICACIONES) {
           </span>
         ))}
 
-        Talleres, encuentros<br />
-        y convocatorias de la red,<br />
+        Eventos de emprendimiento<br />
+        e innovación en Colombia,<br />
         en <span class="text-acento-texto">una sola cartelera</span>.
       </h1>
       <p class="mx-auto mt-5 text-base leading-6 tracking-[0.02em] text-suave">
-        Innvita reúne lo que organizan las comunidades del ecosistema: talleres, encuentros
-        y actividades locales, publicados por quienes los hacen y abiertos a quien quiera
-        llegar. Descubre lo que está pasando cerca de ti, guárdalo en tu calendario y
-        confirma tu asistencia.
+        Talleres, encuentros y convocatorias de la red: Innvita reúne los eventos de
+        emprendimiento que organizan las comunidades del ecosistema, publicados por quienes
+        los hacen y abiertos a quien quiera llegar. Descubre lo que está pasando cerca de ti,
+        guárdalo en tu calendario y confirma tu asistencia.
       </p>
 
       <div class="mt-8">
@@ -843,7 +843,7 @@ if (MOSTRAR_PUBLICACIONES) {
             Qué es Innvita
           </p>
           <h2 class="mx-auto mt-3 max-w-2xl text-center text-[32px] font-bold leading-tight text-texto">
-            La cartelera del ecosistema, en un solo sitio
+            La agenda del ecosistema emprendedor, en un solo sitio
           </h2>
           <p class="mx-auto mt-4 max-w-prose text-center text-suave">
             Talleres, encuentros y convocatorias que organizan las comunidades de la red. Publicados por
