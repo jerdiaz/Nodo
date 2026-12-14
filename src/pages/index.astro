@@ -84,8 +84,10 @@ const proximos = filterEvents(allEvents, { timeframe: 'upcoming' });
 // virtual, para que ningun evento salga dos veces en la misma pagina.
 const presencialesTodos = proximos.filter((event) => event.modality !== 'virtual');
 const presenciales =
-  ciudad || pais ? filterEvents(presencialesTodos, { city: ciudad, country: pais }) : presencialesTodos;
-const virtuales = proximos.filter((event) => event.modality === 'virtual');
+  (ciudad || pais ? filterEvents(presencialesTodos, { city: ciudad, country: pais }) : presencialesTodos)
+    .sort((a, b) => a.startDate.getTime() - b.startDate.getTime());
+const virtuales = proximos.filter((event) => event.modality === 'virtual')
+  .sort((a, b) => a.startDate.getTime() - b.startDate.getTime());
 
 const hayProximos = proximos.length > 0;
 
@@ -106,9 +108,9 @@ const recientes = hayProximos
 // comunidad enseña como "su ultimo evento" es de verdad el ultimo.
 const baseCatalogo = hayProximos ? proximos : [...allEvents].reverse();
 
-// Cuatro por fila y una sola fila, como los carriles de Meetup. Lo que sobra
-// vive detras de "Ver todos los eventos", que lleva al listado completo.
-const LIMITE_CARRIL = 4;
+// Los proximos ocupan tantas filas como hagan falta. Solo los recientes se
+// limitan para que la portada no se llene de eventos pasados.
+const LIMITE_RECIENTES = 4;
 
 // En telefono las tarjetas van en una sola columna, asi que la cuarta solo
 // alarga el scroll antes de llegar al resto de la pagina.
@@ -223,14 +225,13 @@ const posicionesPaso = [
   'lg:col-span-5 lg:col-start-4 lg:mt-14',
 ];
 
-// Solo las tarjetas que esta pagina va a pintar: la vista de resultados
-// enseña el listado entero, la portada nada mas los dos carriles. Una sola
-// llamada, que por dentro consulta todos los eventos a la vez.
+// Solo las tarjetas que esta pagina va a pintar: la vista de resultados y los
+// carriles proximos muestran todo; los recientes conservan su limite.
 const eventosVisibles = vistaResultados
   ? events
   : hayProximos
-    ? [...presenciales.slice(0, LIMITE_CARRIL), ...virtuales.slice(0, LIMITE_CARRIL)]
-    : recientes.slice(0, LIMITE_CARRIL);
+    ? [...presenciales, ...virtuales]
+    : recientes.slice(0, LIMITE_RECIENTES);
 
 const caras = await getAttendeeFaces(
   eventosVisibles.map((event) => event.id),
@@ -538,7 +539,7 @@ if (MOSTRAR_PUBLICACIONES) {
           </div>
 
           <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {recientes.slice(0, LIMITE_CARRIL).map((event, indice) => (
+            {recientes.slice(0, LIMITE_RECIENTES).map((event, indice) => (
               <div class:list={[indice >= LIMITE_MOVIL ? 'hidden sm:block' : '']}>
                 <EventCard event={event} attendees={caras.get(event.id)} />
               </div>
@@ -650,29 +651,13 @@ if (MOSTRAR_PUBLICACIONES) {
             <TimeframeFilter selectedModality={undefined} selectedCity={ciudad} selectedCountry={pais} selectedCategory={categoria} selectedSearch={query} />
           </div>
 
-          {/*
-            En telefono se muestran tres y no cuatro: apiladas en una columna,
-            la cuarta solo alarga el scroll antes de llegar al resto de la
-            pagina. El boton de debajo lleva al listado completo.
-          */}
           <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {presenciales.slice(0, LIMITE_CARRIL).map((event, indice) => (
-              <div class:list={[indice >= LIMITE_MOVIL ? 'hidden sm:block' : '']}>
+            {presenciales.map((event) => (
+              <div>
                 <EventCard event={event} attendees={caras.get(event.id)} />
               </div>
             ))}
           </div>
-
-          {presenciales.length > LIMITE_MOVIL && (
-            <div class="mt-8 sm:hidden">
-              <a
-                href={buildFilterHref({ modality: 'presencial', city: ciudad, country: pais, category: categoria, list: true })}
-                class="flex h-11 w-full items-center justify-center rounded-full border border-linea bg-superficie text-sm font-semibold tracking-[0.02em] text-texto transition active:scale-[0.98] hover:border-acento"
-              >
-                Ver más eventos
-              </a>
-            </div>
-          )}
         </section>
       )}
 
@@ -696,23 +681,12 @@ if (MOSTRAR_PUBLICACIONES) {
           </div>
 
           <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {virtuales.slice(0, LIMITE_CARRIL).map((event, indice) => (
-              <div class:list={[indice >= LIMITE_MOVIL ? 'hidden sm:block' : '']}>
+            {virtuales.map((event) => (
+              <div>
                 <EventCard event={event} attendees={caras.get(event.id)} />
               </div>
             ))}
           </div>
-
-          {virtuales.length > LIMITE_MOVIL && (
-            <div class="mt-8 sm:hidden">
-              <a
-                href={buildFilterHref({ modality: 'virtual', list: true })}
-                class="flex h-11 w-full items-center justify-center rounded-full border border-linea bg-superficie text-sm font-semibold tracking-[0.02em] text-texto transition active:scale-[0.98] hover:border-acento"
-              >
-                Ver más eventos
-              </a>
-            </div>
-          )}
         </section>
       )}
 
