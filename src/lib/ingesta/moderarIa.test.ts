@@ -66,3 +66,36 @@ describe('pendientes', () => {
     expect(await repo.pendientesSinModerar(5)).toHaveLength(0);
   });
 });
+
+describe('reapertura de rechazos de la IA', () => {
+  it('reabre solo los eventos externos rechazados por la IA y limpia la decision anterior', async () => {
+    const ia = { ...semilla('ia', '2027-01-01T10:00:00Z', 'ia'), moderationStatus: 'rejected' as const,
+      moderationReason: 'Criterio anterior', moderatedAt: new Date('2026-12-01') };
+    const admin = { ...semilla('admin', '2027-01-02T10:00:00Z', 'admin'), moderationStatus: 'rejected' as const };
+    const repo = crearRepositorioMemoria({ eventos: [ia, admin] });
+    expect(await repo.reabrirRechazadosIa()).toBe(1);
+    expect(await repo.reabrirRechazadosIa()).toBe(0);
+    expect((await repo.buscarPorClave(ia.clave))?.evento).toMatchObject({ moderationStatus: 'pending_review' });
+    expect((await repo.buscarPorClave(ia.clave))?.evento).not.toHaveProperty('moderatedBy');
+    expect((await repo.buscarPorClave(ia.clave))?.evento).not.toHaveProperty('moderationReason');
+    expect((await repo.buscarPorClave(ia.clave))?.evento).not.toHaveProperty('moderatedAt');
+    expect((await repo.buscarPorClave(admin.clave))?.evento).toMatchObject({ moderationStatus: 'rejected', moderatedBy: 'admin' });
+    expect(await repo.pendientesSinModerar(5)).toHaveLength(1);
+  });
+
+  it('soloLectura reabre y modera en el virtual sin escribir en la base', async () => {
+    const ia = { ...semilla('ia', '2027-01-01T10:00:00Z', 'ia'), moderationStatus: 'rejected' as const };
+    const admin = { ...semilla('admin', '2027-01-02T10:00:00Z', 'admin'), moderationStatus: 'rejected' as const };
+    const base = crearRepositorioMemoria({ eventos: [ia, admin] });
+    const repo = soloLectura(base);
+    expect(await repo.reabrirRechazadosIa()).toBe(1);
+    expect(await repo.reabrirRechazadosIa()).toBe(0);
+    expect((await repo.buscarPorClave(ia.clave))?.moderationStatus).toBe('pending_review');
+    expect(await repo.pendientesSinModerar(5)).toHaveLength(1);
+    const resumen = await moderarPendientes({ repo, moderador: { moderar: async () => ({ decision: 'published', motivo: 'Evento real', confianza: 0.9 }) } });
+    expect(resumen.publicados).toBe(1);
+    expect(await repo.pendientesSinModerar(5)).toHaveLength(0);
+    expect((await base.buscarPorClave(ia.clave))?.evento).toMatchObject({ moderationStatus: 'rejected', moderatedBy: 'ia' });
+    expect((await base.buscarPorClave(admin.clave))?.evento).toMatchObject({ moderationStatus: 'rejected', moderatedBy: 'admin' });
+  });
+});

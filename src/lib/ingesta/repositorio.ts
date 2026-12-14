@@ -15,6 +15,8 @@ export interface RepositorioIngesta {
   actualizar(eventId: string, cambios: Partial<EventoNormalizado>): Promise<void>;
   registrarDuplicado(clave: string, eventId: string, sourceId?: string, externalId?: string): Promise<void>;
   pendientesSinModerar(limite: number): Promise<PendienteIa[]>;
+  rechazadosIa(limite: number): Promise<PendienteIa[]>;
+  reabrirRechazadosIa(limite?: number): Promise<number>;
   aplicarModeracionIa(eventId: string, decision: DecisionIa): Promise<boolean>;
 }
 const camposFecha = new Set(['startDate', 'endDate']);
@@ -73,6 +75,27 @@ export function crearRepositorioFirestore(db: Firestore, ahora: () => Date = () 
         .sort((a, b) => (a.data().startDate as Timestamp).toMillis() - (b.data().startDate as Timestamp).toMillis())
         .slice(0, limite).map(doc => ({ id: doc.id, evento: paraModerar(doc.data()) }));
     },
+    async rechazadosIa(limite) {
+      const snap = await eventos.where('moderationStatus', '==', 'rejected').get();
+      return snap.docs.filter(doc => { const d = doc.data(); return d.originType === 'external' && d.moderatedBy === 'ia'; })
+        .slice(0, limite).map(doc => ({ id: doc.id, evento: paraModerar(doc.data()) }));
+    },
+    async reabrirRechazadosIa(limite = 200) {
+      const rechazados = await this.rechazadosIa(limite);
+      let reabiertos = 0;
+      for (const { id } of rechazados) {
+        const ref = eventos.doc(id);
+        if (await db.runTransaction(async tx => {
+          const snap = await tx.get(ref);
+          const data = snap.data();
+          // Releer evita borrar una decision del admin tomada despues de la consulta.
+          if (!data || data.originType !== 'external' || data.moderationStatus !== 'rejected' || data.moderatedBy !== 'ia') return false;
+          tx.update(ref, { moderationStatus: 'pending_review', moderatedBy: FieldValue.delete(), moderationReason: FieldValue.delete(), moderatedAt: FieldValue.delete() });
+          return true;
+        })) reabiertos++;
+      }
+      return reabiertos;
+    },
     async aplicarModeracionIa(eventId, decision) {
       const ref = eventos.doc(eventId);
       return db.runTransaction(async tx => {
@@ -100,6 +123,17 @@ export function crearRepositorioMemoria(semilla: { eventos?: (EventoNormalizado 
     async registrarDuplicado(clave, eventId) { registros.set(clave, { eventId, duplicadoDe: true }); },
     async pendientesSinModerar(limite) { return [...eventos.values()].filter(e => e.originType === 'external' && e.moderationStatus === 'pending_review' && !e.moderatedBy)
       .sort((a, b) => a.startDate.getTime() - b.startDate.getTime()).slice(0, limite).map(e => ({ id: e.slug, evento: paraModerar(e) })); },
+    async rechazadosIa(limite) { return [...eventos.values()].filter(e => e.originType === 'external' && e.moderationStatus === 'rejected' && e.moderatedBy === 'ia')
+      .slice(0, limite).map(e => ({ id: e.slug, evento: paraModerar(e) })); },
+    async reabrirRechazadosIa(limite = 200) {
+      const rechazados = await this.rechazadosIa(limite);
+      for (const { id } of rechazados) {
+        const evento = eventos.get(id)!;
+        const { moderatedBy, moderationReason, moderatedAt, ...resto } = evento;
+        eventos.set(id, { ...resto, moderationStatus: 'pending_review' });
+      }
+      return rechazados.length;
+    },
     async aplicarModeracionIa(eventId, decision) {
       const e = eventos.get(eventId);
       if (!e || e.originType !== 'external' || e.moderationStatus !== 'pending_review' || e.moderatedBy) return false;
@@ -114,12 +148,14 @@ export function soloLectura(base: RepositorioIngesta): RepositorioIngesta {
   const cambiosVirtuales = new Map<string, Partial<EventoNormalizado>>();
   const idsVirtuales = new Set<string>();
   const moderados = new Set<string>();
+  const reabiertos = new Map<string, PendienteIa>();
   return {
     async buscarPorClave(clave) {
       const creado = await virtual.buscarPorClave(clave);
       if (creado) return creado;
       const guardado = await base.buscarPorClave(clave);
-      return guardado ? { ...guardado, evento: { ...guardado.evento, ...cambiosVirtuales.get(guardado.eventId) } } : null;
+      return guardado ? { ...guardado, moderationStatus: reabiertos.has(guardado.eventId) ? 'pending_review' : guardado.moderationStatus,
+        evento: { ...guardado.evento, ...cambiosVirtuales.get(guardado.eventId), ...(reabiertos.has(guardado.eventId) ? { moderationStatus: 'pending_review' as const, moderatedBy: undefined, moderationReason: undefined, moderatedAt: undefined } : {}) } } : null;
     },
     async candidatosEntre(desde, hasta) {
       const reales = await base.candidatosEntre(new Date(desde.getTime() - 86400000), new Date(hasta.getTime() + 86400000));
@@ -131,10 +167,17 @@ export function soloLectura(base: RepositorioIngesta): RepositorioIngesta {
       else cambiosVirtuales.set(id, { ...cambiosVirtuales.get(id), ...cambios });
     },
     registrarDuplicado: (clave, id) => virtual.registrarDuplicado(clave, id),
+    async rechazadosIa(limite) { return (await base.rechazadosIa(limite + reabiertos.size)).filter(e => !reabiertos.has(e.id)).slice(0, limite); },
+    async reabrirRechazadosIa(limite = 200) {
+      const rechazados = await this.rechazadosIa(limite);
+      for (const pendiente of rechazados) reabiertos.set(pendiente.id, pendiente);
+      return rechazados.length;
+    },
     async pendientesSinModerar(limite) {
       const reales = await base.pendientesSinModerar(limite + moderados.size);
       const simulados = await virtual.pendientesSinModerar(limite);
-      return [...reales.filter(e => !moderados.has(e.id)), ...simulados].sort((a, b) => a.evento.startDate.getTime() - b.evento.startDate.getTime()).slice(0, limite);
+      return [...reales, ...reabiertos.values(), ...simulados].filter(e => !moderados.has(e.id))
+        .sort((a, b) => a.evento.startDate.getTime() - b.evento.startDate.getTime()).slice(0, limite);
     },
     async aplicarModeracionIa(id, decision) {
       if (idsVirtuales.has(id)) return virtual.aplicarModeracionIa(id, decision);

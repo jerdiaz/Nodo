@@ -12,9 +12,11 @@ const valor = (flag: string) => { const i = args.indexOf(flag); return i < 0 ? u
 const dryRun = args.includes('--dry-run');
 const soloIa = args.includes('--solo-ia');
 const sinIa = args.includes('--sin-ia');
+const reabrirRechazadosIa = args.includes('--reabrir-rechazados-ia');
 const limiteIa = valor('--limite-ia') === undefined ? 40 : Number(valor('--limite-ia'));
 if (!Number.isInteger(limiteIa) || limiteIa < 0) throw new Error('--limite-ia requiere un entero no negativo.');
 if (soloIa && sinIa) throw new Error('--solo-ia y --sin-ia no se pueden combinar.');
+if (soloIa && !process.env.META_AI_API_KEY) throw new Error('--solo-ia requiere META_AI_API_KEY.');
 const url = valor('--url'); const tipo = valor('--tipo'); const fuenteId = valor('--fuente');
 const todasIniciales = args.includes('--todas-iniciales');
 const credenciales = Boolean(process.env.FIREBASE_PROJECT_ID && process.env.FIREBASE_CLIENT_EMAIL && process.env.FIREBASE_PRIVATE_KEY);
@@ -35,6 +37,7 @@ if (fuenteId) fuentes = fuentes.filter(f => f.id === fuenteId);
 if (!fuentes.length && !soloIa) throw new Error('No hay fuentes seleccionadas.');
 const base = db ? crearRepositorioFirestore(db) : crearRepositorioMemoria();
 const repo = dryRun && db ? soloLectura(base) : base;
+if (reabrirRechazadosIa) console.log(`Rechazos de la IA reabiertos: ${await repo.reabrirRechazadosIa()}`);
 const resumenes = await sincronizarTodas(fuentes, { repo, http: crearClienteHttp(), ahora: new Date() });
 for (const r of resumenes) {
   console.table([{ fuente: r.fuenteId, encontrados: r.encontrados, descartados: Object.values(r.descartados).reduce((a, b) => a + b, 0), creados: r.creados, actualizados: r.actualizados, duplicados: r.duplicados, sinCambios: r.sinCambios, pendientesRevision: r.pendientesRevision, errores: r.errores.length }]);
@@ -47,4 +50,4 @@ if (!sinIa && process.env.META_AI_API_KEY) {
   const ia = await moderarPendientes({ repo, moderador: crearModeradorIa({ apiKey: process.env.META_AI_API_KEY, modelo: process.env.META_AI_MODEL || undefined }), limite: limiteIa, log: console.error });
   console.table(ia.detalle.map(d => ({ titulo: d.title, decision: d.decision, confianza: d.confianza, motivo: d.motivo })));
   console.table([{ revisados: ia.revisados, publicados: ia.publicados, rechazados: ia.rechazados, siguenPendientes: ia.siguenPendientes, errores: ia.errores }]);
-} else if (soloIa) throw new Error('--solo-ia requiere META_AI_API_KEY.');
+}
