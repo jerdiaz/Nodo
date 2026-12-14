@@ -90,12 +90,12 @@ La cartelera mezcla eventos **nativos** (creados por comunidades) y **externos**
 
 Cómo funciona el pipeline (`src/lib/ingesta/`):
 
-1. **Fuentes** en la colección `event_sources` (`ical` o `json_ld`, con `trustLevel` y `isActive`). Las iniciales están en `src/lib/ingesta/fuentesIniciales.ts`.
+1. **Fuentes** en la colección `event_sources` (`ical` o `json_ld`, con `trustLevel` y `isActive`). Las iniciales están en `src/lib/ingesta/fuentesIniciales.ts` e incluyen Luma en varias ciudades de Latinoamérica.
 2. **Adaptadores**: iCal y JSON-LD (`schema.org/Event`). Respetan `robots.txt`, se identifican como `InnvitaBot/1.0` y hacen una pausa por host. Si la lista no trae hora o descripción, piden la página del evento (con un tope por fuente).
 3. **Normalizador**: fechas en UTC conservando la zona horaria, modalidad, ciudad contra el catálogo maestro (con alias) y categoría cerrada inferida.
 4. **Deduplicación**: misma fuente por `event_external_keys/{fuente}__{hash}` (upsert si cambia hora, lugar o estado); entre fuentes por similitud de título + fecha + ciudad.
 5. **Publicación**: las fuentes `trusted` publican directo; las `review_required` dejan el evento en revisión.
-6. **Moderación con IA** de los pendientes: aprueba, rechaza o deja en revisión con un motivo. Las reglas de seguridad se aplican en código (confianza < 0.7 o evento sin hora nunca se publican) y la decisión de un admin siempre prevalece. Desde `/admin` se ven los pendientes, el motivo de la IA y sus decisiones recientes, que se pueden invertir.
+6. **Moderación con IA** de los pendientes: aprueba eventos reales y públicos con fecha, de cualquier tema en Latinoamérica; rechaza solo contenido adulto o sexual, spam, estafas y páginas sin evento real. Los casos dudosos quedan en revisión. Las reglas de seguridad se aplican en código (confianza < 0.7 o evento sin hora nunca se publican) y la decisión de un admin siempre prevalece. Desde `/admin` se ven los pendientes, el motivo de la IA y sus decisiones recientes, que se pueden invertir.
 
 ### Comandos
 
@@ -105,6 +105,7 @@ npm run ingesta -- --fuente luma-bogota          # sincroniza una fuente registr
 npm run ingesta -- --url <URL> --tipo json_ld    # prueba una URL suelta
 npm run ingesta -- --sin-ia                      # sincroniza sin moderar
 npm run ingesta -- --solo-ia --limite-ia 20      # solo modera pendientes
+npm run ingesta -- --solo-ia --reabrir-rechazados-ia # reevalua rechazos previos de la IA
 npm run db:fuentes -- --apply                    # registra/actualiza las fuentes iniciales
 npm run db:migrar-taxonomia -- --apply           # cityId, categoría y etiquetas limpias en eventos existentes
 ```
@@ -153,7 +154,7 @@ Con `--env-file`, Docker no quita comillas como `dotenv`: pasa `FIREBASE_PRIVATE
 | `npm run build` / `npm run preview` | Build de producción a `dist/` y servirlo localmente |
 | `npm run check` | `astro check` + TypeScript estricto |
 | `npm test` | Tests de los módulos puros (vitest) |
-| `npm run ingesta -- ...` | Sincroniza fuentes externas y modera con IA (ver arriba) |
+| `npm run ingesta -- ...` | Sincroniza fuentes externas y modera con IA; `--reabrir-rechazados-ia` reevalúa rechazos de la IA |
 | `npm run db:fuentes` | Registra las fuentes iniciales (`--apply` para escribir) |
 | `npm run db:migrar-taxonomia` | Normaliza ciudad, categoría y etiquetas (`--apply` para escribir) |
 | `npm run db:seed` | Siembra 4 eventos de ejemplo |
