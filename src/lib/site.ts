@@ -4,12 +4,15 @@
 
 export const SITE_URL = 'https://innvita.funconceptos.org';
 export const SITE_NAME = 'Innvita';
-// Palabra clave principal de la portada: "eventos de emprendimiento e
-// innovacion en Colombia". Va primero en el title, con la marca al final, y
-// se repite en la description, el H1 y el primer parrafo de index.astro.
-export const SITE_TITLE = `Eventos de emprendimiento e innovación en Colombia | ${SITE_NAME}`;
+// Palabra clave principal de la portada: "cartelera de eventos en Colombia y
+// Latinoamerica". La cartelera ya no es solo de emprendimiento: entran meetups,
+// fiestas, deporte, cultura y talleres de cualquier tema. Va primero en el
+// title, con la marca al final, y se repite en la description, el H1 y el
+// primer parrafo de index.astro. Las busquedas por ciudad ("eventos en
+// Medellin") las cubren las paginas /?ciudad=X, con canonical propio.
+export const SITE_TITLE = `Cartelera de eventos en Colombia y Latinoamérica | ${SITE_NAME}`;
 export const SITE_DESCRIPTION =
-  'Talleres, encuentros, convocatorias y premios del ecosistema emprendedor en Colombia. Encuentra eventos presenciales y virtuales y confirma tu asistencia.';
+  'Meetups, talleres, fiestas, conferencias y planes en Bogotá, Medellín y Latinoamérica. Encuentra eventos presenciales y virtuales y confirma tu asistencia.';
 
 // Quien esta detras: Red Global, capitulo colombiano de GEN, de la Fundacion
 // Conceptos. Son los perfiles que ya enlaza el pie de pagina.
