@@ -27,6 +27,7 @@ import {
 } from '@lucide/astro';
 import { filterEvents, getEvents, getFilterCities, getFilterCountries, getFilterCategories } from '../lib/firebase/events';
 import { CATEGORIAS, esCategoria } from '../lib/catalogo/categorias';
+import { getCiudad } from '../lib/catalogo/ciudades';
 import { buildFilterHref } from '../lib/eventFilterHref';
 import { ordenarParaCartelera } from '../lib/ordenEventos';
 import { genColor } from '../lib/genColor';
@@ -252,9 +253,35 @@ const resultadosTitle = query
     ? `Eventos ${modalidad === 'hibrido' ? 'híbridos' : modalidad === 'virtual' ? 'virtuales' : 'presenciales'} — Innvita`
     : ciudad
       ? `Eventos en ${ciudadNombre} — Innvita`
-      : 'Todos los eventos de emprendimiento — Innvita';
+      : 'Todos los eventos — Innvita';
 const resultadosDescription =
-  'Eventos de emprendimiento e innovación de las comunidades del ecosistema en Colombia, en la cartelera de Innvita.';
+  'Meetups, talleres, fiestas y conferencias en Colombia y Latinoamérica, en la cartelera de Innvita.';
+
+// Pagina de ciudad: /?ciudad=bogota sin ningun otro filtro y de una ciudad del
+// catalogo que tenga eventos por venir. Es la que posiciona "eventos en
+// Medellin": canonical propio (antes apuntaba a la portada), title y H1 con la
+// ciudad, y entrada en el sitemap. Una ciudad sin eventos proximos o sin
+// catalogar sigue apuntando a la portada: seria una pagina vacia indexada.
+const paramsUrl = [...Astro.url.searchParams.keys()];
+const ciudadCatalogada = ciudad ? getCiudad(ciudad) : undefined;
+const esPaginaCiudad =
+  Boolean(ciudadCatalogada) &&
+  paramsUrl.length === 1 &&
+  paramsUrl[0] === 'ciudad' &&
+  cities.some((city) => city.id === ciudad);
+const lugarTitular = esPaginaCiudad ? ciudadNombre : 'Colombia y Latinoamérica';
+// Dos lineas cortas antes de "en una sola cartelera": con una mas larga
+// ("en Colombia y Latinoamerica,") los iconos que rodean el titular la pisaban
+// en telefono y se quedaban a 3px en escritorio.
+const lineasTitular = esPaginaCiudad
+  ? ['Planes y eventos', `en ${ciudadNombre},`]
+  : ['Eventos en Colombia', 'y Latinoamérica,'];
+const eventosCiudad = esPaginaCiudad ? filterEvents(proximos, { city: ciudad }).length : 0;
+// Con un nombre largo ("Ciudad Autonoma de Buenos Aires") el complemento no cabe
+// en los ~62 caracteres que muestra Google y se queda solo la ciudad.
+const ciudadTitleLargo = `Eventos en ${ciudadNombre}: meetups, talleres y planes | Innvita`;
+const ciudadTitle = ciudadTitleLargo.length <= 62 ? ciudadTitleLargo : `Eventos en ${ciudadNombre} | Innvita`;
+const ciudadDescription = `${eventosCiudad === 1 ? 'Un evento próximo' : `${eventosCiudad} eventos próximos`} en ${ciudadNombre}: meetups, talleres, fiestas, conferencias y planes. Presenciales y virtuales, con fecha, lugar y confirmación de asistencia.`;
 
 // Publicaciones de Instagram, cacheadas en Firestore por /api/instagram/sync.
 // Se lee de ahi y no de Instagram: consultar en cada visita gastaria cuota y
@@ -279,8 +306,9 @@ if (MOSTRAR_PUBLICACIONES) {
 ---
 
 <BaseLayout
-  title={vistaResultados ? resultadosTitle : undefined}
-  description={vistaResultados ? resultadosDescription : undefined}
+  title={vistaResultados ? resultadosTitle : esPaginaCiudad ? ciudadTitle : undefined}
+  description={vistaResultados ? resultadosDescription : esPaginaCiudad ? ciudadDescription : undefined}
+  canonicalPath={esPaginaCiudad ? `/?ciudad=${encodeURIComponent(ciudad!)}` : undefined}
 >
   {eventDeleted && <StatusToast paramKey="deleted" message="Evento eliminado correctamente." />}
 
@@ -359,7 +387,12 @@ if (MOSTRAR_PUBLICACIONES) {
         seccion Que es Innvita, pero es una propuesta: el copy de marca lo decide
         la casa, y cambiarlo aqui no toca ninguna medida.
       */}
-      <h1 class="relative text-[40px] font-bold leading-[48px] text-texto">
+      {/*
+        Por debajo de 432 los iconos van en las esquinas del propio H1: el
+        relleno lateral les guarda su hueco (40px + aire) para que ninguna linea
+        pase por debajo, sea cual sea el texto -el de cada ciudad cambia-.
+      */}
+      <h1 class="relative text-[40px] font-bold leading-[48px] text-texto max-[431px]:px-11">
         {/*
           En telefono van a las cuatro esquinas del titular, colgados del
           propio <h1> y no de una altura en pixeles: ahi reparte seis lineas en
@@ -388,13 +421,13 @@ if (MOSTRAR_PUBLICACIONES) {
           </span>
         ))}
 
-        Eventos de emprendimiento<br />
-        e innovación en Colombia,<br />
+        {lineasTitular[0]}<br />
+        {lineasTitular[1]}<br />
         en <span class="text-acento-texto">una sola cartelera</span>.
       </h1>
       <p class="mx-auto mt-5 text-base leading-6 tracking-[0.02em] text-suave">
-        Talleres, encuentros y convocatorias de la red: Innvita reúne los eventos de
-        emprendimiento que organizan las comunidades del ecosistema, publicados por quienes
+        Meetups, talleres, fiestas, conferencias y planes: Innvita reúne los eventos que
+        organizan comunidades, colectivos y marcas en {lugarTitular}, publicados por quienes
         los hacen y abiertos a quien quiera llegar. Descubre lo que está pasando cerca de ti,
         guárdalo en tu calendario y confirma tu asistencia.
       </p>
@@ -820,11 +853,11 @@ if (MOSTRAR_PUBLICACIONES) {
             Qué es Innvita
           </p>
           <h2 class="mx-auto mt-3 max-w-2xl text-center text-[32px] font-bold leading-tight text-texto">
-            La agenda del ecosistema emprendedor, en un solo sitio
+            La agenda de planes de tu ciudad, en un solo sitio
           </h2>
           <p class="mx-auto mt-4 max-w-prose text-center text-suave">
-            Talleres, encuentros y convocatorias que organizan las comunidades de la red. Publicados por
-            quienes los hacen, abiertos a quien quiera llegar.
+            Meetups, talleres, fiestas y encuentros que organizan comunidades de toda la región. Publicados
+            por quienes los hacen, abiertos a quien quiera llegar.
           </p>
 
           <div class="relative mt-14">

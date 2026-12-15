@@ -20,6 +20,10 @@ interface Props {
   /** Bloques JSON-LD propios de la pagina (Event, BreadcrumbList...). Los de
       la organizacion y el sitio los pone siempre el layout. */
   jsonLd?: Record<string, unknown>[];
+  /** Ruta canonica con su query, para las vistas que son una pagina propia
+      aunque vivan en un parametro (/?ciudad=bogota). Sin ella, el canonical es
+      la ruta sin query: los filtros sueltos no se indexan aparte. */
+  canonicalPath?: string;
 }
 
 const {
@@ -29,6 +33,7 @@ const {
   type = 'website',
   barraInferior = false,
   jsonLd = [],
+  canonicalPath,
 } = Astro.props;
 
 // Solo hace falta saber si hay sesion, no quien es: getCurrentUser verifica
@@ -39,7 +44,7 @@ const haySesion = (await getCurrentUser(Astro.cookies)) !== null;
 
 // Sin barra final salvo en la portada: el middleware ya redirige /x/ a /x,
 // pero el canonical no debe depender de eso.
-const canonicalUrl = absoluteUrl(Astro.url.pathname.replace(/(.)\/+$/, '$1'));
+const canonicalUrl = absoluteUrl(canonicalPath ?? Astro.url.pathname.replace(/(.)\/+$/, '$1'));
 const ogImageUrl = new URL(image || '/og-innvita.png', SITE_URL).toString();
 
 // Organizacion y sitio en todas las paginas, con @id fijo: los bloques de

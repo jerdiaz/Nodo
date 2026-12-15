@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
-import { getEventSlugs } from '../lib/firebase/events';
+import { filterEvents, getEventSlugs, getEvents, getFilterCities } from '../lib/firebase/events';
+import { getCiudad } from '../lib/catalogo/ciudades';
 import { getCommunities } from '../lib/firebase/communities';
 import { SITE_URL } from '../lib/site';
 
@@ -23,7 +24,7 @@ function escaparXml(valor: string): string {
 export const GET: APIRoute = async () => {
   // Cada lectura por separado: si una falla, el sitemap sale igual con el
   // resto en vez de quedarse sin eventos por culpa de las comunidades.
-  const [eventos, comunidades] = await Promise.all([
+  const [eventos, comunidades, ciudades] = await Promise.all([
     getEventSlugs().catch((error) => {
       console.warn('No se pudo generar el sitemap con eventos:', error);
       return [];
@@ -32,10 +33,19 @@ export const GET: APIRoute = async () => {
       console.warn('No se pudo generar el sitemap con comunidades:', error);
       return [];
     }),
+    // Las mismas ciudades que index.astro trata como pagina propia: del
+    // catalogo y con eventos por venir. Las demas canonicalizan a la portada.
+    getEvents()
+      .then((todos) => getFilterCities(filterEvents(todos, { timeframe: 'upcoming' })).filter((ciudad) => getCiudad(ciudad.id)))
+      .catch((error) => {
+        console.warn('No se pudo generar el sitemap con ciudades:', error);
+        return [];
+      }),
   ]);
 
   const urls: Entrada[] = [
     ...staticPaths,
+    ...ciudades.map((ciudad) => ({ path: `/?ciudad=${encodeURIComponent(ciudad.id)}` })),
     ...comunidades.map((comunidad) => ({ path: `/comunidades/${comunidad.slug}` })),
     ...eventos.map((evento) => ({ path: `/eventos/${evento.slug}`, lastmod: evento.updatedAt })),
   ];
