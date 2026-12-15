@@ -28,6 +28,7 @@ import {
 import { filterEvents, getEvents, getFilterCities, getFilterCountries, getFilterCategories } from '../lib/firebase/events';
 import { CATEGORIAS, esCategoria } from '../lib/catalogo/categorias';
 import { buildFilterHref } from '../lib/eventFilterHref';
+import { ordenarParaCartelera } from '../lib/ordenEventos';
 import { genColor } from '../lib/genColor';
 import { getAttendeeFaces } from '../lib/firebase/rsvps';
 import { getInstagramPosts } from '../lib/firebase/instagram';
@@ -65,7 +66,7 @@ const ciudadNombre = cities.find((city) => city.id === ciudad)?.name ?? ciudad;
 const countries = getFilterCountries(timeframeEvents);
 const categories = getFilterCategories(timeframeEvents);
 
-const events = filterEvents(allEvents, { modality: modalidad, city: ciudad, country: pais, category: categoria, timeframe, search: query });
+const events = ordenarParaCartelera(filterEvents(allEvents, { modality: modalidad, city: ciudad, country: pais, category: categoria, timeframe, search: query }));
 
 // La home tiene dos caras. Sin filtros es una portada: carriles por modalidad,
 // categorias y explicacion, para que quien llega de cero vea contenido real sin
