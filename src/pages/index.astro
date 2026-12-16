@@ -529,7 +529,7 @@ if (MOSTRAR_PUBLICACIONES) {
           />
         )
       ) : (
-        <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {events.map((event) => (
             <EventCard event={event} attendees={caras.get(event.id)} />
           ))}
@@ -572,7 +572,7 @@ if (MOSTRAR_PUBLICACIONES) {
             </a>
           </div>
 
-          <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {recientes.slice(0, LIMITE_RECIENTES).map((event, indice) => (
               <div class:list={[indice >= LIMITE_MOVIL ? 'hidden sm:block' : '']}>
                 <EventCard event={event} attendees={caras.get(event.id)} />
@@ -633,7 +633,7 @@ if (MOSTRAR_PUBLICACIONES) {
                       <Pencil class="size-4" stroke-width={2} />
                     </summary>
 
-                    <div class="absolute left-0 top-full z-20 mt-2 w-56 overflow-hidden rounded-2xl border border-linea bg-superficie p-2 shadow-[var(--c-sombra)]">
+                    <div class="absolute right-0 top-full z-20 mt-2 w-56 overflow-hidden rounded-2xl border border-linea bg-superficie p-2 shadow-[var(--c-sombra)] sm:left-0 sm:right-auto">
                       <a
                         href={buildFilterHref({})}
                         class:list={[
@@ -685,7 +685,7 @@ if (MOSTRAR_PUBLICACIONES) {
             <TimeframeFilter selectedModality={undefined} selectedCity={ciudad} selectedCountry={pais} selectedCategory={categoria} selectedSearch={query} />
           </div>
 
-          <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {presenciales.map((event) => (
               <div>
                 <EventCard event={event} attendees={caras.get(event.id)} />
@@ -714,7 +714,7 @@ if (MOSTRAR_PUBLICACIONES) {
             </a>
           </div>
 
-          <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {virtuales.map((event) => (
               <div>
                 <EventCard event={event} attendees={caras.get(event.id)} />

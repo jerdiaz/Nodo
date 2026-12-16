@@ -300,7 +300,7 @@ function nombreDe(uid: string): string {
       {proximos.length > 0 && (
         <section>
           <h2 class="text-2xl font-bold tracking-tight text-texto">Próximos eventos</h2>
-          <div class="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div class="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {proximos.map((event) => <EventCard event={event} attendees={caras.get(event.id)} />)}
           </div>
         </section>
@@ -309,7 +309,7 @@ function nombreDe(uid: string): string {
       {pasados.length > 0 && (
         <section>
           <h2 class="text-2xl font-bold tracking-tight text-texto">Eventos pasados</h2>
-          <div class="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div class="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {pasados.map((event) => <EventCard event={event} attendees={caras.get(event.id)} />)}
           </div>
         </section>

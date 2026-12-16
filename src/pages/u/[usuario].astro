@@ -260,7 +260,7 @@ const secciones = [
               <span class="text-base font-medium text-tenue">{seccion.eventos.length}</span>
             </h2>
 
-            <div class="mt-6 grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
+            <div class="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
               {seccion.eventos.map((event) => <EventCard event={event} attendees={caras.get(event.id)} />)}
             </div>
           </section>
