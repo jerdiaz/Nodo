@@ -7,6 +7,7 @@ import { getAdminDb } from '../../../lib/firebase/server';
 import { canPublishForCommunity, getCommunityBySlug, toEventCommunity } from '../../../lib/firebase/communities';
 import { slugify } from '../../../lib/slug';
 import { contarEventoCreado } from '../../../lib/firebase/metricas';
+import { invalidarCatalogo } from '../../../lib/firebase/events';
 
 function randomSuffix(length = 4): string {
   const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -101,6 +102,9 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 
   // Se cuenta aqui y no leyendo la coleccion: un evento borrado sale de ella,
   // y "cuantos se crearon" no deberia bajar porque alguien borrara el suyo.
+  // Quien publica vuelve a la cartelera y tiene que ver su evento ya.
+  invalidarCatalogo();
+
   void contarEventoCreado().catch(() => {});
 
   return jsonResponse({ success: true, slug }, 201);

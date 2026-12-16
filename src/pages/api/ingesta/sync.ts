@@ -4,6 +4,7 @@ import { Timestamp } from 'firebase-admin/firestore';
 import { randomUUID } from 'node:crypto';
 import { jsonResponse } from '../../../lib/api';
 import { getAdminDb } from '../../../lib/firebase/server';
+import { invalidarCatalogo } from '../../../lib/firebase/events';
 import { getActiveSources, markSourceSynced } from '../../../lib/firebase/sources';
 import { rehostImage } from '../../../lib/images';
 import { crearClienteHttp } from '../../../lib/ingesta/http';
@@ -49,6 +50,9 @@ export const POST: APIRoute = async ({ request }) => {
     return jsonResponse({ res, ...(ia ? { ia } : {}) }, 200);
   } catch (error) { console.error('Error de ingesta:', error); return jsonResponse({ error: 'No se pudo completar la ingesta.' }, 500); }
   finally {
+    // Lo que se importo o se modero tiene que verse sin esperar a que caduque
+    // la cache del catalogo.
+    if (!dryRun) invalidarCatalogo();
     // Una corrida vencida no puede borrar el candado que otra adquirio despues.
     await db.runTransaction(async tx => {
       const actual = await tx.get(lock);

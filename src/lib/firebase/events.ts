@@ -257,24 +257,90 @@ export function getFilterCountries(events: NodoEvent[]): { code: string; name: s
   return LATAM_COUNTRIES.filter((pais) => codes.has(pais.code)).map((pais) => ({ code: pais.code, name: pais.name }));
 }
 
-export async function getEvents(filters?: EventFilters): Promise<NodoEvent[]> {
-  const db = getAdminDb();
+// --- Cache del catalogo ------------------------------------------------------
+//
+// Firestore cobra por documento leido, y casi todas las paginas publicas
+// (portada, ficha, comunidades, perfiles, /api/ciudades, el feed iCal) leen el
+// catalogo entero mas los perfiles de sus organizadores. Sin cache, el coste
+// crecia con cada visita: el 16 de diciembre de 2026 un scraper pidio la
+// portada 85.000 veces con filtros al azar y fueron millones de lecturas.
+//
+// El adaptador de Node corre un unico proceso de larga vida, asi que basta una
+// copia en memoria: con ella el catalogo se lee como mucho una vez por minuto,
+// venga el trafico que venga. Las rutas que escriben eventos llaman a
+// invalidarCatalogo() para que quien publica o edita vea su cambio en el acto;
+// lo que cambia por otros caminos (un perfil, un bloqueo, una asistencia en
+// otra tarjeta) aparece como mucho un minuto despues.
+const CATALOGO_TTL_MS = 60_000;
 
+let catalogo: { eventos: NodoEvent[]; expira: number } | null = null;
+// Las peticiones que llegan mientras se lee el catalogo esperan a esa misma
+// lectura en vez de lanzar la suya: sin esto, una rafaga al caducar la cache
+// repetiria la lectura completa una vez por peticion.
+let catalogoEnCurso: Promise<NodoEvent[]> | null = null;
+// Sube con cada invalidacion. Una lectura que empezo antes de invalidar no
+// guarda su resultado: podria no traer el cambio que provoco la invalidacion.
+let generacionCatalogo = 0;
+
+export function invalidarCatalogo(): void {
+  catalogo = null;
+  catalogoEnCurso = null;
+  generacionCatalogo += 1;
+}
+
+async function leerCatalogo(): Promise<NodoEvent[]> {
+  if (catalogo && catalogo.expira > Date.now()) {
+    return catalogo.eventos;
+  }
+
+  if (!catalogoEnCurso) {
+    const generacion = generacionCatalogo;
+
+    const lectura = (async () => {
+      const snapshot = await getAdminDb().collection('events').orderBy('startDate', 'asc').get();
+      const eventos = await enrichOrganizers(snapshot.docs.map(mapDocToEvent));
+
+      if (generacion === generacionCatalogo) {
+        catalogo = { eventos, expira: Date.now() + CATALOGO_TTL_MS };
+      }
+
+      return eventos;
+    })();
+
+    catalogoEnCurso = lectura;
+    // Un fallo (Firebase sin configurar, un corte) no se guarda: la siguiente
+    // peticion lo vuelve a intentar y las paginas siguen cayendo a su estado
+    // vacio como hasta ahora.
+    void lectura.then(
+      () => {
+        if (catalogoEnCurso === lectura) catalogoEnCurso = null;
+      },
+      () => {
+        if (catalogoEnCurso === lectura) catalogoEnCurso = null;
+      },
+    );
+  }
+
+  return catalogoEnCurso;
+}
+
+export async function getEvents(filters?: EventFilters): Promise<NodoEvent[]> {
   // Quien pide solo lo suyo (Mis eventos, el contador de la cuenta) no necesita
   // que se lea el catalogo entero: una igualdad sobre un campo suelto usa el
   // indice que Firestore mantiene solo, sin compuesto. El orden se repone en
   // memoria, que es lo que la consulta con orderBy exigiria de todos modos.
+  // Va sin cache: es de una sola persona y tiene que reflejar lo que acaba de
+  // hacer.
   if (filters?.organizerUid) {
-    const snapshot = await db.collection('events').where('organizer.uid', '==', filters.organizerUid).get();
+    const snapshot = await getAdminDb().collection('events').where('organizer.uid', '==', filters.organizerUid).get();
     const events = await enrichOrganizers(snapshot.docs.map(mapDocToEvent));
     events.sort((a, b) => a.startDate.getTime() - b.startDate.getTime());
     return filterEvents(events, filters);
   }
 
-  const snapshot = await db.collection('events').orderBy('startDate', 'asc').get();
-  const events = await enrichOrganizers(snapshot.docs.map(mapDocToEvent));
-
-  return filterEvents(events, filters);
+  // Copia del arreglo: filterEvents sin filtros devuelve el mismo que recibe, y
+  // quien llama no debe poder reordenar o recortar el de la cache.
+  return filterEvents([...(await leerCatalogo())], filters);
 }
 
 // Los eventos que empiezan dentro de una ventana de tiempo. Lo usa el barrido
@@ -311,6 +377,7 @@ export async function getEventSlugs(): Promise<{ slug: string; updatedAt: Date }
 
 export async function setModerationStatus(id: string, status: ModerationStatus): Promise<void> {
   await getAdminDb().collection('events').doc(id).update({ moderationStatus: status, moderatedBy: 'admin', moderatedAt: Timestamp.now(), moderationReason: FieldValue.delete() });
+  invalidarCatalogo();
 }
 
 // El id del documento y el slug siempre son el mismo (asi se crea: .doc(slug)),
@@ -337,6 +404,7 @@ export async function deleteEventWithRsvps(eventId: string): Promise<void> {
 
   await Promise.all(rsvps.map((doc) => doc.delete()));
   await eventRef.delete();
+  invalidarCatalogo();
 }
 
 // --- Directorio del panel de administracion ---------------------------------

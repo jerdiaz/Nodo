@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { jsonResponse } from '../../../lib/api';
 import { getAdminUser } from '../../../lib/auth';
 import { getUidByUsername, setAdmin, setBlocked } from '../../../lib/firebase/users';
+import { invalidarCatalogo } from '../../../lib/firebase/events';
 
 const ACCIONES = ['hacer-admin', 'quitar-admin', 'bloquear', 'desbloquear'] as const;
 
@@ -57,9 +58,13 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       break;
     case 'bloquear':
       await setBlocked(targetUid, true);
+      // Bloquear oculta sus eventos de la cartelera (enrichOrganizers), y eso
+      // tiene que notarse ya, no cuando caduque la cache del catalogo.
+      invalidarCatalogo();
       break;
     case 'desbloquear':
       await setBlocked(targetUid, false);
+      invalidarCatalogo();
       break;
   }
 

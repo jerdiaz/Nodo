@@ -4,7 +4,7 @@ import { jsonResponse } from '../../../lib/api';
 import { getCurrentUser } from '../../../lib/auth';
 import { validateEventPayload, type ValidatedEventInput } from '../../../lib/eventValidation';
 import { canPublishForCommunity, getCommunityBySlug, toEventCommunity } from '../../../lib/firebase/communities';
-import { deleteEventWithRsvps, mapDocToEvent } from '../../../lib/firebase/events';
+import { deleteEventWithRsvps, invalidarCatalogo, mapDocToEvent } from '../../../lib/firebase/events';
 import { deleteEventNotifications } from '../../../lib/firebase/notifications';
 import { getAdminDb } from '../../../lib/firebase/server';
 import { deleteOwnedImage } from '../../../lib/images';
@@ -154,6 +154,8 @@ export const PUT: APIRoute = async ({ params, request, cookies }) => {
     endDate: Timestamp.fromDate(endDate),
     ...(community === undefined ? {} : { community }),
   });
+
+  invalidarCatalogo();
 
   // Si llega un banner nuevo, el anterior deja de estar referenciado por nadie.
   // Se borra despues de guardar: si el update fallara, no habriamos destruido

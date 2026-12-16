@@ -4,7 +4,7 @@ import { getCurrentUser } from '../../../lib/auth';
 import { getAdminDb } from '../../../lib/firebase/server';
 import { deleteTransferRequest, getTransferRequest } from '../../../lib/firebase/transfers';
 import { getUserProfile } from '../../../lib/firebase/users';
-import { deleteEventWithRsvps } from '../../../lib/firebase/events';
+import { deleteEventWithRsvps, invalidarCatalogo } from '../../../lib/firebase/events';
 
 // Aceptar o rechazar una transferencia de eventos pendiente. Solo puede
 // responderla quien la recibio: el uid sale de la cookie y se compara con el
@@ -57,6 +57,9 @@ export const POST: APIRoute = async ({ params, request, cookies }) => {
     // se retiran de la cartelera en vez de quedar como eventos sin dueno.
     await Promise.all(transfer.eventIds.map((eventId) => deleteEventWithRsvps(eventId)));
   }
+
+  // Los eventos cambian de organizador: la cartelera tiene que mostrar el nuevo.
+  invalidarCatalogo();
 
   await deleteTransferRequest(id);
 

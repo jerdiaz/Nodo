@@ -1,6 +1,7 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getAdminDb } from './server';
 import { getEmailsByUid, getUserProfiles } from './users';
+import { invalidarCatalogo } from './events';
 import type { NodoEvent } from '../../types/event';
 import type { UserProfile } from '../../types/profile';
 
@@ -223,6 +224,28 @@ export interface AttendeeFace {
 // Se pide por lote y desde la pagina, en vez de que cada tarjeta busque lo
 // suyo: el marcado de Astro se renderiza en orden, asi que ocho tarjetas
 // pidiendo por su cuenta serian ocho esperas encadenadas.
+// Cache de las caras por evento, con la misma idea que la del catalogo (ver
+// leerCatalogo en events.ts): sin ella, cada visita a la portada hacia una
+// consulta por cada evento visible mas la lectura de los perfiles, que
+// Firestore cobra una a una. Las caras cambian cuando alguien confirma o
+// retira su asistencia, y esos dos caminos (setRsvp, clearRsvp) borran la
+// entrada del evento; un cambio de foto o nombre aparece como mucho un minuto
+// despues.
+const CARAS_TTL_MS = 60_000;
+const carasEnCache = new Map<string, { caras: AttendeeFace[]; expira: number }>();
+
+function claveCaras(eventId: string, max: number): string {
+  return `${eventId}|${max}`;
+}
+
+function olvidarCaras(eventId: string): void {
+  for (const clave of carasEnCache.keys()) {
+    if (clave.startsWith(`${eventId}|`)) {
+      carasEnCache.delete(clave);
+    }
+  }
+}
+
 export async function getAttendeeFaces(
   eventIds: string[],
   max: number,
@@ -231,41 +254,73 @@ export async function getAttendeeFaces(
     return new Map();
   }
 
+  const ahora = Date.now();
+  const resultado = new Map<string, AttendeeFace[]>();
+  const pendientes: string[] = [];
+
+  for (const eventId of new Set(eventIds)) {
+    const guardado = carasEnCache.get(claveCaras(eventId, max));
+
+    if (guardado && guardado.expira > ahora) {
+      resultado.set(eventId, guardado.caras);
+    } else {
+      pendientes.push(eventId);
+    }
+  }
+
+  if (pendientes.length === 0) {
+    return resultado;
+  }
+
   const porEvento = await Promise.all(
-    [...new Set(eventIds)].map(async (eventId) => {
+    pendientes.map(async (eventId) => {
       try {
         const snapshot = await rsvpsCollection(eventId).orderBy('createdAt', 'asc').limit(max).get();
-        return [eventId, snapshot.docs.map((doc) => doc.id)] as const;
+        return { eventId, uids: snapshot.docs.map((doc) => doc.id), fallo: false };
       } catch {
         // Un evento cuya subcoleccion falle no debe dejar sin caras a los
         // demas: se queda sin ellas y la tarjeta cae al contador a secas.
-        return [eventId, [] as string[]] as const;
+        return { eventId, uids: [] as string[], fallo: true };
       }
     }),
   );
 
-  const perfiles = await getUserProfiles(porEvento.flatMap(([, uids]) => uids));
+  const perfiles = await getUserProfiles(porEvento.flatMap(({ uids }) => uids));
 
-  return new Map(
-    porEvento.map(([eventId, uids]) => [
-      eventId,
-      uids.flatMap((uid) => {
-        const perfil = perfiles.get(uid);
+  // La cache no crece sin limite: los eventos borrados dejarian su entrada
+  // para siempre. Se barre lo caducado cuando ya hay bastante.
+  if (carasEnCache.size > 2000) {
+    for (const [clave, guardado] of carasEnCache) {
+      if (guardado.expira <= ahora) carasEnCache.delete(clave);
+    }
+  }
 
-        if (!perfil) {
-          return [];
-        }
+  for (const { eventId, uids, fallo } of porEvento) {
+    const caras = uids.flatMap((uid) => {
+      const perfil = perfiles.get(uid);
 
-        return [
-          {
-            uid,
-            name: [perfil.firstName, perfil.lastName].filter(Boolean).join(' ') || 'Alguien',
-            avatarUrl: perfil.avatarUrl,
-          },
-        ];
-      }),
-    ]),
-  );
+      if (!perfil) {
+        return [];
+      }
+
+      return [
+        {
+          uid,
+          name: [perfil.firstName, perfil.lastName].filter(Boolean).join(' ') || 'Alguien',
+          avatarUrl: perfil.avatarUrl,
+        },
+      ];
+    });
+
+    resultado.set(eventId, caras);
+
+    // Un fallo no se guarda: la siguiente visita lo vuelve a intentar.
+    if (!fallo) {
+      carasEnCache.set(claveCaras(eventId, max), { caras, expira: ahora + CARAS_TTL_MS });
+    }
+  }
+
+  return resultado;
 }
 
 export async function getRsvpInfo(eventId: string, uid?: string): Promise<RsvpInfo> {
@@ -333,6 +388,11 @@ export async function setRsvp(
     return { count: current + 1, creado: true };
   });
 
+  // La tarjeta de este evento muestra las caras y el contador: que la persona
+  // vea su cambio al volver a la cartelera, sin esperar a que caduque la cache.
+  olvidarCaras(eventId);
+  invalidarCatalogo();
+
   return { attending: true, count: resultado.count, creado: resultado.creado };
 }
 
@@ -357,6 +417,11 @@ export async function clearRsvp(
     transaction.update(eventRef, { rsvpCount: Math.max(0, current - 1) });
     return { count: Math.max(0, current - 1), eliminado: true };
   });
+
+  // La tarjeta de este evento muestra las caras y el contador: que la persona
+  // vea su cambio al volver a la cartelera, sin esperar a que caduque la cache.
+  olvidarCaras(eventId);
+  invalidarCatalogo();
 
   return { attending: false, count: resultado.count, eliminado: resultado.eliminado };
 }
