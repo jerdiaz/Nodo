@@ -2,7 +2,7 @@ import type { APIRoute } from 'astro';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { jsonResponse } from '../../../lib/api';
 import { getCurrentUser } from '../../../lib/auth';
-import { validateEventPayload } from '../../../lib/eventValidation';
+import { validateEventPayload, type ValidatedEventInput } from '../../../lib/eventValidation';
 import { canPublishForCommunity, getCommunityBySlug, toEventCommunity } from '../../../lib/firebase/communities';
 import { deleteEventWithRsvps, mapDocToEvent } from '../../../lib/firebase/events';
 import { deleteEventNotifications } from '../../../lib/firebase/notifications';
@@ -17,6 +17,35 @@ import {
 } from '../../../lib/email/cola';
 import { formatEventDateLong, formatEventTime } from '../../../lib/format';
 import type { NodoEvent } from '../../../types/event';
+
+// Lo que se puede vaciar al editar. La validacion devuelve un campo vacio como
+// `undefined`, y getAdminDb() activa ignoreUndefinedProperties: con eso,
+// update() se salta esos valores y el campo se quedaba con lo que tuviera
+// antes. Asi un evento de pago pasado a gratis seguia siendo de pago, y no se
+// podia quitar el aforo, el punto del mapa ni la entidad organizadora. Aqui
+// `undefined` se traduce en borrar el campo de verdad.
+//
+// El banner NO va en la lista: el formulario manda bannerUrl `undefined`
+// cuando no hay recorte nuevo, y eso significa "conservar el actual", no
+// "quitarlo" (el formulario no tiene forma de quitarlo).
+const CAMPOS_QUE_SE_PUEDEN_VACIAR = [
+  'city',
+  // cityId y category se derivan de la ciudad y las etiquetas: si el nuevo
+  // valor no resuelve, hay que borrar el anterior o el evento seguiria
+  // filtrandose por la ciudad o la categoria vieja.
+  'cityId',
+  'category',
+  'country',
+  'venue',
+  'address',
+  'meetingUrl',
+  'latitude',
+  'longitude',
+  'price',
+  'currency',
+  'capacity',
+  'organizingEntity',
+] as const satisfies readonly (keyof ValidatedEventInput)[];
 
 function lugarDe(evento: Pick<NodoEvent, 'venue' | 'address' | 'city'>): string {
   return [evento.venue, evento.address, evento.city].filter(Boolean).join(', ');
@@ -111,13 +140,16 @@ export const PUT: APIRoute = async ({ params, request, cookies }) => {
     community = toEventCommunity(comunidad);
   }
 
+  const camposVaciados = Object.fromEntries(
+    CAMPOS_QUE_SE_PUEDEN_VACIAR.filter((campo) => rest[campo] === undefined).map((campo) => [
+      campo,
+      FieldValue.delete(),
+    ]),
+  );
+
   await docRef.update({
     ...rest,
-    // cityId y category se derivan de la ciudad y las etiquetas: si el nuevo
-    // valor no resuelve, hay que borrar el anterior. Con undefined el Admin SDK
-    // ignoraria el campo y el evento quedaria filtrandose por la ciudad vieja.
-    cityId: rest.cityId ?? FieldValue.delete(),
-    category: rest.category ?? FieldValue.delete(),
+    ...camposVaciados,
     startDate: Timestamp.fromDate(startDate),
     endDate: Timestamp.fromDate(endDate),
     ...(community === undefined ? {} : { community }),

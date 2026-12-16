@@ -345,26 +345,36 @@ export function validateEventPayload(
     ? { name: organizingEntityName, url: organizingEntityUrl || undefined }
     : undefined;
 
+  // El formulario oculta el grupo del sitio o el del enlace al cambiar de
+  // modalidad, pero no vacia sus campos: siguen viajando en el envio. Como con
+  // el pais en "todos", manda la modalidad elegida y no lo que quedo escrito
+  // en un grupo que ya no se ve. Sin esto, un evento pasado de presencial a
+  // virtual seguia saliendo en el filtro de su ciudad y conservaba el punto
+  // del mapa, y uno pasado de virtual a presencial guardaba el enlace viejo.
+  const tieneSitio = modality === 'presencial' || modality === 'hibrido';
+  const tieneEnlace = modality === 'virtual' || modality === 'hibrido';
+  const ciudadFinal = tieneSitio ? city : '';
+
   return {
     data: {
       title,
       description,
       modality: modality as EventModality,
-      city: city || undefined,
-      cityId: city ? resolverCiudad(city, countryFinal)?.id : undefined,
+      city: ciudadFinal || undefined,
+      cityId: ciudadFinal ? resolverCiudad(ciudadFinal, countryFinal)?.id : undefined,
       category,
       country: (countryFinal || undefined) as EventCountryCode | undefined,
-      venue: venue || undefined,
-      address: address || undefined,
-      meetingUrl: meetingUrl || undefined,
+      venue: (tieneSitio && venue) || undefined,
+      address: (tieneSitio && address) || undefined,
+      meetingUrl: (tieneEnlace && meetingUrl) || undefined,
       bannerUrl: bannerUrl || undefined,
       bannerSmallUrl: bannerSmallUrl || undefined,
       startDate,
       endDate,
       timezone,
       tags,
-      latitude,
-      longitude,
+      latitude: tieneSitio ? latitude : undefined,
+      longitude: tieneSitio ? longitude : undefined,
       price,
       currency,
       capacity: aforo,
