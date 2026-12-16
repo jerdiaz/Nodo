@@ -11,4 +11,13 @@ Disallow: /bienvenida
 Disallow: /configuracion
 Disallow: /perfil
 
+# Las vistas filtradas de la portada (ciudad, pais, categoria, modalidad,
+# busqueda...) se combinan sin fin, y cada una lee el catalogo en Firestore.
+# Ninguna es una pagina propia salvo /?ciudad=X sola, que tiene canonical y
+# entra en el sitemap. Gana la regla mas larga que coincide: /?ciudad=bogota
+# queda permitida y /?ciudad=bogota&pais=CO no.
+Disallow: /*?
+Allow: /?ciudad=
+Disallow: /?ciudad=*&
+
 Sitemap: https://innvita.funconceptos.org/sitemap.xml
